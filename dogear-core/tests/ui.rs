@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use agg_gui::{App, Framebuffer, GfxCtx, Modifiers, MouseButton, Size};
+use agg_gui::{App, Framebuffer, GfxCtx, Key, Modifiers, MouseButton, Size};
 use dogear_core::model::{Episode, EpisodeRef, Kind, Library, Progress, Show, Source};
 use dogear_core::platform::{Fetched, RecordingPlatform};
 use dogear_core::{build_app, install_theme_and_fonts, AppState, Screen};
@@ -172,6 +172,9 @@ fn every_screen_paints_at_every_size() {
         let asked = h.platform.fetches.take();
         h.state.fetched(asked[1].0, Fetched::Text(r#"{"response":{"docs":[{"identifier":"a","title":"The Adventures of Sherlock Holmes","creator":"Sir Arthur Conan Doyle"}]}}"#.into()));
         h.check("add");
+        // The Books tab, right half of the row under the two boxes.
+        h.tap(size.width / 2.0 + 60.0, 230.0);
+        h.check("add-books");
         Harness::new(size, Library::default()).check("empty");
     }
     for size in [CAR, CAR_TALL] {
@@ -179,6 +182,29 @@ fn every_screen_paints_at_every_size() {
         library.settings.car_view = true;
         Harness::new(size, library).check("car");
     }
+}
+
+/// The cross in the search box empties it and leaves it ready for the next words.
+#[test]
+fn the_search_box_can_be_cleared() {
+    let mut h = Harness::new(PHONE, Library::default());
+    h.state.open_tab(Screen::Add);
+    h.frame();
+    let empty = h.frame();
+    let cross = (PHONE.width - 16.0 - 48.0 - 24.0, 100.0);
+    h.tap(100.0, 100.0);
+    let type_in = |h: &mut Harness, words: &str| {
+        for c in words.chars() {
+            h.app.on_key_down(Key::Char(c), Modifiers::default());
+        }
+        h.frame()
+    };
+    assert!(type_in(&mut h, "dune") != empty, "nothing was typed");
+    h.tap(cross.0, cross.1);
+    h.frame();
+    type_in(&mut h, "emma");
+    h.app.on_key_down(Key::Enter, Modifiers::default());
+    assert_eq!(h.state.search().words, "emma");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Finding things to listen to, following them, and keeping their lists fresh.
 
 use super::{AppState, Screen};
-use crate::directory;
+use crate::directory::{self, Found};
 use crate::feed;
 use crate::model::{Episode, Kind, Show, Source};
 use crate::platform::{Fetched, PickedFile};
@@ -30,7 +30,7 @@ pub enum SearchList {
     #[default]
     Empty,
     Looking,
-    Found(Vec<Show>),
+    Found(Vec<Found>),
     Failed,
 }
 
@@ -261,7 +261,7 @@ impl AppState {
             Fetched::Text(text) => Some(text.as_str()),
             _ => None,
         };
-        let list = |shows: Option<Vec<Show>>| shows.map_or(SearchList::Failed, SearchList::Found);
+        let list = |shows: Option<Vec<Found>>| shows.map_or(SearchList::Failed, SearchList::Found);
         match want {
             Want::Podcasts(words) => {
                 let mut search = self.0.search.borrow_mut();

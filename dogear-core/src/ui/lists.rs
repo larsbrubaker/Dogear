@@ -4,8 +4,10 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use agg_gui::focus::request_focus;
 use agg_gui::{
-    AccessExt, FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, TextField, VAnchor, Widget,
+    AccessExt, Conditional, FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, SizedBox, Stack,
+    TextField, VAnchor, Widget,
 };
 
 use super::kit::{
@@ -14,6 +16,7 @@ use super::kit::{
 };
 use super::rows::{episode_row, heading, note, title, Buttons, Card};
 use super::Ui;
+use crate::directory::Found;
 use crate::fonts::fa;
 use crate::model::{EpisodeRef, Kind, Show};
 use crate::state::{Art, Keeping, Screen, Search, SearchList};
@@ -23,7 +26,9 @@ use crate::theme;
 const PAGE: usize = 40;
 
 /// How many of each kind a search first shows.
-const FOUND: usize = 4;
+const FOUND: usize = 8;
+/// Names Add's box, to give it the keyboard back.
+const WORDS_FOCUS: u64 = 1;
 
 const BELOW: Insets = Insets {
     left: 0.0,
@@ -346,16 +351,49 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
 pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
     let (state, fonts) = (&ui.state, &ui.fonts);
     let s = state.clone();
+    let has_words = Rc::new(Cell::new(!ui.words.borrow().is_empty()));
+    let typed = Rc::clone(&has_words);
     let field = TextField::new(Arc::clone(&fonts.ui))
         .with_font_size(16.0)
         .with_padding(14.0)
-        .with_placeholder("Name, feed or audio address")
+        .with_placeholder("Podcast, book or address")
         .with_text_cell(Rc::clone(&ui.words))
         .with_h_anchor(HAnchor::STRETCH)
         .with_v_anchor(VAnchor::CENTER)
         .with_min_size(Size::new(0.0, 48.0))
+        // Room for the cross at its end.
+        .with_text_insets(Insets::from_sides(14.0, 46.0, 14.0, 14.0))
+        .with_focus_id(WORDS_FOCUS)
+        .on_change(move |text| typed.set(!text.is_empty()))
         .on_enter(move |text| s.find(text))
         .with_access_name("Search or address");
+    let (words, shown) = (Rc::clone(&ui.words), Rc::clone(&has_words));
+    let clear = icon_button(
+        fonts,
+        44.0,
+        None,
+        || (fa::TIMES, theme::TEXT_DIM),
+        "Clear the search",
+        move || {
+            words.borrow_mut().clear();
+            shown.set(false);
+            // Keeps a phone's keyboard up for the next words.
+            request_focus(WORDS_FOCUS);
+        },
+    );
+    let clear = Conditional::new(has_words, Box::new(clear))
+        .with_h_anchor(HAnchor::RIGHT)
+        .with_v_anchor(VAnchor::CENTER);
+    // A stack is as tall as it may be, so its height is given.
+    let field = SizedBox::new()
+        .with_height(48.0)
+        .with_child(Box::new(
+            Stack::new()
+                .add(Box::new(field))
+                .add_aligned(Box::new(clear)),
+        ))
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_v_anchor(VAnchor::CENTER);
     let (s, words) = (state.clone(), Rc::clone(&ui.words));
     let go = icon_button(
         fonts,
@@ -394,39 +432,63 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
     }
 
     let search = state.search();
-    for (name, list) in [
-        ("Podcasts", &search.podcasts),
-        ("Free audiobooks from LibriVox", &search.books),
-    ] {
-        if *list == SearchList::Empty {
-            continue;
-        }
-        column = column.add(heading(fonts, name));
-        match list {
-            SearchList::Looking => column = column.add(note(fonts, "Looking\u{2026}")),
-            SearchList::Failed => {
-                column = column.add(note(fonts, "Couldn't search here just now."))
-            }
-            SearchList::Found(shows) if shows.is_empty() => {
-                column = column.add(note(fonts, "Nothing by that name."))
-            }
-            SearchList::Found(shows) => {
-                // A few of each, so the second kind isn't buried under the first.
-                let key = format!("{name} {}", search.words);
-                let shown = ui.shown.borrow().get(&key).copied().unwrap_or(FOUND);
-                for show in shows.iter().take(shown) {
-                    let followed = state.library().show(&show.id).is_some();
-                    let icon = if followed { fa::CHECK } else { fa::PLUS };
-                    let (s, picked) = (state.clone(), show.clone());
-                    let open = move || s.follow(picked.clone());
-                    column = column.add(show_card(ui, show, show.author.clone(), icon, open));
-                }
-                if shows.len() > shown {
-                    column = column.add(more(ui, key, shows.len()));
-                }
-            }
-            SearchList::Empty => {}
-        }
+    if search != Search::default() {
+        column = found(ui, &search, column);
     }
     ui.page("add", width, column)
+}
+
+/// What a search found: podcasts or books, whichever was last looked at.
+fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let books = ui.books.get();
+    let mut tabs = FlexRow::new()
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_gap(8.0)
+        .with_margin(Insets::from_sides(0.0, 0.0, 12.0, 12.0));
+    for (name, list, is_books) in [
+        ("Podcasts", &search.podcasts, false),
+        ("Books", &search.books, true),
+    ] {
+        let label = match list {
+            SearchList::Found(shows) => format!("{name} ({})", shows.len()),
+            _ => name.into(),
+        };
+        let (s, chosen) = (state.clone(), Rc::clone(&ui.books));
+        let tab = text_button(fonts, &label, is_books == books, move || {
+            chosen.set(is_books);
+            s.dismiss_notice();
+        });
+        tabs = tabs.add_flex(Box::new(tab), 1.0);
+    }
+    column = column.add(Box::new(tabs));
+    let list = if books {
+        column = column.add(note(fonts, "Free recordings by LibriVox's volunteers."));
+        &search.books
+    } else {
+        &search.podcasts
+    };
+    match list {
+        SearchList::Looking => column.add(note(fonts, "Looking\u{2026}")),
+        SearchList::Failed => column.add(note(fonts, "Couldn't search here just now.")),
+        SearchList::Found(shows) if shows.is_empty() => {
+            column.add(note(fonts, "Nothing by that name."))
+        }
+        SearchList::Found(shows) => {
+            let key = format!("{books} {}", search.words);
+            let shown = ui.shown.borrow().get(&key).copied().unwrap_or(FOUND);
+            for Found { show, about } in shows.iter().take(shown) {
+                let followed = state.library().show(&show.id).is_some();
+                let icon = if followed { fa::CHECK } else { fa::PLUS };
+                let (s, picked) = (state.clone(), show.clone());
+                let open = move || s.follow(picked.clone());
+                column = column.add(show_card(ui, show, about.clone(), icon, open));
+            }
+            if shows.len() > shown {
+                column = column.add(more(ui, key, shows.len()));
+            }
+            column
+        }
+        SearchList::Empty => column,
+    }
 }

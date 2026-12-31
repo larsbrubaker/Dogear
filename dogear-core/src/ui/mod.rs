@@ -33,6 +33,8 @@ pub struct Ui {
     scrolls: Rc<RefCell<HashMap<String, Rc<Cell<f64>>>>>,
     /// The words in Add's box.
     pub words: Rc<RefCell<String>>,
+    /// Whether Add shows the books it found, not the podcasts.
+    pub books: Rc<Cell<bool>>,
     /// How much of a long list is shown, by its name, once more is asked for.
     pub shown: Rc<RefCell<HashMap<String, usize>>>,
 }
@@ -93,6 +95,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         fonts: fonts.clone(),
         scrolls: Rc::default(),
         words: Rc::default(),
+        books: Rc::default(),
         shown: Rc::default(),
     };
     let s = state.clone();

@@ -205,7 +205,7 @@ fn search_follow_and_read_the_episodes() {
     };
     assert_eq!(search.books, SearchList::Failed);
 
-    state.follow(found[0].clone());
+    state.follow(found[0].show.clone());
     assert_eq!(state.screen(), Screen::Show("https://e.com/tides".into()));
     let (ticket, url) = platform.fetches.take().remove(0);
     assert!(url.contains("lookup?id=7"));
@@ -226,7 +226,7 @@ fn search_follow_and_read_the_episodes() {
     );
 
     // Finding it again must not empty it.
-    state.follow(found[0].clone());
+    state.follow(found[0].show.clone());
     assert_eq!(
         state
             .library()
