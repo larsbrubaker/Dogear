@@ -141,7 +141,9 @@ impl Harness {
     fn check(&mut self, name: &str) {
         let pixels = self.frame();
         let colours: std::collections::HashSet<_> = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .step_by(7)
             .map(|p| [p[0] >> 3, p[1] >> 3, p[2] >> 3])
             .collect();

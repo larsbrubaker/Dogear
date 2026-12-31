@@ -99,7 +99,7 @@ impl Calls {
     }
     /// Keys and names, in turn.
     pub fn files(&self, kept: Vec<String>) {
-        let files = kept.chunks_exact(2).map(|pair| PickedFile {
+        let files = kept.as_chunks::<2>().0.iter().map(|pair| PickedFile {
             key: pair[0].clone(),
             name: pair[1].clone(),
         });
