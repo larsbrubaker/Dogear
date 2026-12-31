@@ -24,7 +24,7 @@ agg-gui = ">=0.11.0, <0.13.0"
 agg-gui-web-shell = { path = "../agg-gui/agg-gui-web-shell" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-quick-xml = "0.36"
+quick-xml = "0.43"
 
 # The rust-apps superproject lays agg-gui out as a sibling; CI clones it the same way.
 [patch.crates-io]

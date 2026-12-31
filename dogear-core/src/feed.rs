@@ -1,7 +1,8 @@
 //! Reading a podcast feed (RSS 2.0 with Apple's `itunes:` tags).
 
+use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use crate::dates::{parse_length, parse_rfc2822};
 use crate::model::{Episode, Kind, Show, Source};
@@ -11,7 +12,9 @@ const MAX_EPISODES: usize = 1000;
 
 fn attribute(tag: &BytesStart, name: &str) -> Option<String> {
     let attribute = tag.try_get_attribute(name).ok()??;
-    Some(attribute.unescape_value().ok()?.trim().to_string())
+    // Many feeds write an address's `&` as it is: then the value is what is written.
+    let value = attribute.normalized_value(XmlVersion::Implicit1_0);
+    Some(value.unwrap_or(attribute.value).trim().to_string())
 }
 
 #[derive(Default)]
@@ -32,6 +35,7 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
     // Real feeds are often not quite well formed; read what can be read.
     config.check_end_names = false;
     config.allow_unmatched_ends = true;
+    config.allow_dangling_amp = true;
 
     let mut show = Show {
         id: address.into(),
@@ -57,7 +61,7 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
         };
         match event {
             Event::Start(tag) => {
-                let name = String::from_utf8_lossy(tag.name().as_ref()).into_owned();
+                let name = tag.name().as_ref().to_string();
                 if name == "item" {
                     item = Some(Item::default());
                 }
@@ -66,20 +70,23 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
                 text.clear();
             }
             Event::Empty(tag) => {
-                let name = String::from_utf8_lossy(tag.name().as_ref()).into_owned();
+                let name = tag.name().as_ref().to_string();
                 open(&name, &tag, &mut show, item.as_mut());
             }
-            Event::Text(words) => {
-                // An unknown entity such as `&nbsp;` leaves the words as written.
-                match words.unescape() {
-                    Ok(words) => text.push_str(&words),
-                    Err(_) => text.push_str(&String::from_utf8_lossy(&words)),
-                }
-            }
-            Event::CData(words) => text.push_str(&String::from_utf8_lossy(&words)),
+            Event::Text(words) => text.push_str(&words),
+            Event::CData(words) => text.push_str(&words),
+            Event::GeneralRef(code) => match (code.resolve_char_ref(), &*code) {
+                (Ok(Some(letter)), _) => text.push(letter),
+                (_, name) => match resolve_predefined_entity(name) {
+                    Some(letter) => text.push_str(letter),
+                    // HTML's own, which feeds use though XML doesn't know them.
+                    None if name == "nbsp" => text.push(' '),
+                    None => text.push_str(&format!("&{name};")),
+                },
+            },
             Event::End(tag) => {
                 // Close back to the matching element, past any the feed forgot to close.
-                let name = String::from_utf8_lossy(tag.name().as_ref()).into_owned();
+                let name = tag.name().as_ref().to_string();
                 let Some(depth) = path.iter().rposition(|open| *open == name) else {
                     continue;
                 };
@@ -208,6 +215,23 @@ mod tests {
         assert_eq!(show.episodes[0].id, "https://e.com/2.mp3");
         assert_eq!(show.episodes[1].media, "https://e.com/1.mp3?x=1&y=2");
         assert_eq!(show.episodes[1].secs, 630.0);
+    }
+
+    #[test]
+    fn codes_and_bare_ampersands_are_read_as_meant() {
+        let feed = FEED
+            .replace(
+                "Older",
+                "Q&A: Tom &amp; Ann&#8217;s&nbsp;caf&#xe9; &copy; &lt;3 & more",
+            )
+            .replace("x=1&amp;y=2", "x=1&y=2");
+        let show = parse(&feed, "https://e.com/feed", 5).unwrap();
+        assert_eq!(
+            show.episodes[1].title,
+            "Q&A: Tom & Ann\u{2019}s caf\u{e9} &copy; <3 & more"
+        );
+        assert_eq!(show.episodes[1].media, "https://e.com/1.mp3?x=1&y=2");
+        assert_eq!(show.episodes.len(), 2);
     }
 
     #[test]
