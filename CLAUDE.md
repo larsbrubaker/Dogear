@@ -51,3 +51,10 @@ cd web && bun run check
 
 `Cargo.lock` written inside the rust-apps folder can pick up stray `[[patch.unused]]` entries that
 break the Great Friends Games build. Write it from a clone with only the libraries beside it.
+
+## The look of Dogear
+
+The logo is a dark metal slab with a folded brass corner (`web/public/icon-*.png`), the mascot is a
+dog folded from paper (`web/public/dog.png`), and pages cut to a sound wave are the third picture.
+`docs/brand/brand.py` models all of them; render them again from it with Blender, for example
+`Blender -b -P docs/brand/brand.py -- 4 icon`, and never with an image generator.

@@ -41,7 +41,8 @@ pub trait Platform {
 
     // A copy for each account that has signed in here, beside the guest's (`load`, `save`).
     fn load_account(&self, account: &str) -> Option<String>;
-    fn save_account(&self, account: &str, library: &str);
+    /// Returns whether it was saved: a browser's storage can be full.
+    fn save_account(&self, account: &str, library: &str) -> bool;
     /// Who was signed in when the app last ran here.
     fn last_account(&self) -> Option<String>;
     fn set_last_account(&self, account: Option<&str>);
@@ -79,6 +80,8 @@ pub struct RecordingPlatform {
     pub tracks: RefCell<Vec<Track>>,
     pub accounts: RefCell<HashMap<String, String>>,
     pub last: RefCell<Option<String>>,
+    /// Whether an account's copy can no longer be saved.
+    pub full: Cell<bool>,
     /// Whether it is on a site with accounts.
     pub site: Cell<bool>,
     /// What was sent there.
@@ -110,10 +113,14 @@ impl Platform for RecordingPlatform {
     fn load_account(&self, account: &str) -> Option<String> {
         self.accounts.borrow().get(account).cloned()
     }
-    fn save_account(&self, account: &str, library: &str) {
+    fn save_account(&self, account: &str, library: &str) -> bool {
+        if self.full.get() {
+            return false;
+        }
         self.accounts
             .borrow_mut()
             .insert(account.into(), library.into());
+        true
     }
     fn last_account(&self) -> Option<String> {
         self.last.borrow().clone()

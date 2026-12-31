@@ -279,14 +279,23 @@ impl Library {
     /// it fits a browser's few megabytes of storage.
     pub fn to_json(&self) -> String {
         let mut saved = self.clone();
-        for show in saved.shows.iter_mut().filter(|s| s.kind == Kind::Podcast) {
+        saved.trim();
+        serde_json::to_string(&saved).unwrap_or_default()
+    }
+
+    fn trim(&mut self) {
+        let mut shows = std::mem::take(&mut self.shows);
+        for show in shows.iter_mut().filter(|s| s.kind == Kind::Podcast) {
             let mut index = 0;
             show.episodes.retain(|e| {
                 index += 1;
                 index <= SAVED_EPISODES || self.is_kept(&show.id, e)
             });
         }
-        serde_json::to_string(&saved).unwrap_or_default()
+        self.shows = shows;
+        if let Some(arriving) = self.ledger.arriving() {
+            arriving.trim();
+        }
     }
 
     pub fn from_json(json: &str) -> Option<Self> {

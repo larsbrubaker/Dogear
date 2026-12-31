@@ -83,6 +83,12 @@ pub struct Ledger {
     arriving: Option<Box<Library>>,
 }
 
+impl Ledger {
+    pub(crate) fn arriving(&mut self) -> Option<&mut Library> {
+        self.arriving.as_deref_mut()
+    }
+}
+
 /// What an answer changed here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Taken {

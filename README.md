@@ -1,4 +1,4 @@
-# Dogear
+# <img src="web/public/icon-192.png" width="44" alt="" /> Dogear
 
 A podcast and audiobook player that opens on what you are listening to. No recommendations, no
 charts, nothing to buy: your shows, your place in each, and a play button.

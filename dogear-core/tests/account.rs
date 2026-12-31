@@ -639,3 +639,67 @@ fn a_long_queue_is_kept_and_one_too_long_says_so() {
     }
     assert!(phone.state.library().queue_too_long());
 }
+
+/// Signed out, someone listens to `mine` at 500 seconds and signs in as Ann again. Returns the
+/// request that is to bring the last of her account.
+fn back_in(site: &Site) -> (Device, String) {
+    let phone = phone(site);
+    phone.state.site_ready();
+    phone.answered(401);
+    phone.at(1).state.follow(show("mine", Kind::Podcast));
+    phone.listen(&at("mine", 0), 500.0);
+    phone.at(2).state.site_ready();
+    let request = phone.sent().unwrap();
+    let answer = site.answer("ann", &request);
+    phone.state.site_replied(&request, 200, &answer);
+    let request = phone.sent().unwrap();
+    (phone, request)
+}
+
+#[test]
+fn what_is_paused_in_the_player_stays_what_is_shown_when_a_guests_library_moves_in() {
+    let site = Site::new();
+    let (phone, request) = back_in(&site);
+    phone.listen(&at("pod", 1), 30.0);
+    let answer = site.answer("ann", &request);
+    // Its listening was sent meanwhile or not: the answer to the last request is what counts.
+    phone.state.site_replied(&request, 200, &answer);
+    phone.settle(&site, "ann");
+    phone.at(3).state.toggle();
+    phone.state.audio_playing();
+    phone.state.audio_time(40.0, 600.0);
+    phone.state.audio_paused();
+    assert_eq!(phone.place(&at("mine", 0)), 500.0);
+    assert_eq!(phone.place(&at("pod", 1)), 40.0);
+}
+
+#[test]
+fn a_guests_library_is_kept_until_the_accounts_copy_is_saved() {
+    let site = Site::new();
+    let laptop = Device::new();
+    laptop.state.follow(show("mine", Kind::Podcast));
+    laptop.platform.full.set(true);
+    laptop.open(&site, "ann");
+    let guest = laptop.platform.saved.borrow().clone().unwrap();
+    assert!(guest.contains("mine"));
+}
+
+#[test]
+fn a_guests_long_podcast_is_cut_in_the_accounts_copy_too() {
+    let site = Site::new();
+    let laptop = Device::new();
+    let mut long = show("long", Kind::Podcast);
+    long.episodes = (0..3000)
+        .map(|i| Episode {
+            id: format!("e{i}"),
+            ..long.episodes[0].clone()
+        })
+        .collect();
+    laptop.state.follow(long);
+    laptop.state.site_ready();
+    let request = laptop.sent().unwrap();
+    let answer = site.answer("ann", &request);
+    laptop.state.site_replied(&request, 200, &answer);
+    let size = laptop.platform.accounts.borrow()["ann"].len();
+    assert!(size < 60_000, "{size} bytes");
+}

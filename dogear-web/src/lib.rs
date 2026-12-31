@@ -144,8 +144,8 @@ impl Platform for WebPlatform {
     fn load_account(&self, account: &str) -> Option<String> {
         account_storage(account).load()
     }
-    fn save_account(&self, account: &str, library: &str) {
-        let _ = account_storage(account).save(library);
+    fn save_account(&self, account: &str, library: &str) -> bool {
+        account_storage(account).save(library).is_ok()
     }
     fn last_account(&self) -> Option<String> {
         LocalStorageSettings::new(ACCOUNT_KEY).load()

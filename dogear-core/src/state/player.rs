@@ -227,6 +227,11 @@ impl AppState {
         playback.saved_ms.set(at_ms);
     }
 
+    /// Whether the player holds the current episode's sound, playing or paused.
+    pub(super) fn is_loaded(&self) -> bool {
+        self.0.playback.loaded.get()
+    }
+
     /// Stop the sound and let go of it.
     pub(super) fn unload(&self) {
         let playback = &self.0.playback;

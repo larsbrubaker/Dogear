@@ -16,7 +16,7 @@ use super::rows::{episode_row, heading, note, title, Buttons, Card};
 use super::Ui;
 use crate::fonts::fa;
 use crate::model::{EpisodeRef, Kind, Show};
-use crate::state::{Keeping, Screen, Search, SearchList};
+use crate::state::{Art, Keeping, Screen, Search, SearchList};
 use crate::theme;
 
 /// Episodes a show's page starts with, and how many more a tap brings.
@@ -46,6 +46,19 @@ fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
         Some(words) => column.add(note(&ui.fonts, &words)),
         None => column,
     }
+}
+
+/// The dog, folded from one sheet of paper: its ears are the dog-ears. A picture beside the page,
+/// so nothing is drawn until it has loaded, or without it.
+fn dog(ui: &Ui) -> Box<dyn Widget> {
+    const SIDE: f64 = 210.0;
+    let state = ui.state.clone();
+    Box::new(Painted::new(SIDE, move |ctx, _| {
+        if let Art::Ready(rgba, w, h) = state.art("dog.png") {
+            // The picture has room around it for its shadow; line the dog up with the text.
+            ctx.draw_image_rgba_arc(&rgba, w, h, -SIDE * 0.2, 0.0, SIDE, SIDE);
+        }
+    }))
 }
 
 /// Where the library is kept, on a site with accounts; elsewhere, nothing.
@@ -101,6 +114,9 @@ pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
         (library.in_progress(), library.queue.clone(), new)
     };
     if started.is_empty() {
+        if state.library().shows.is_empty() {
+            column = column.add(dog(ui));
+        }
         let words = if state.library().shows.is_empty() {
             "Add a podcast or an audiobook, and whatever you are in the middle of will wait for you here."
         } else {

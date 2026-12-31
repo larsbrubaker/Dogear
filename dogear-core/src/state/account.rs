@@ -66,14 +66,18 @@ pub(super) fn load(platform: &dyn Platform) -> (Library, Account) {
 
 impl Inner {
     /// Write the library down in this browser, noting what the account doesn't have yet.
-    pub(super) fn save(&self) {
+    /// Returns whether an account's copy was saved.
+    pub(super) fn save(&self) -> bool {
         match &*self.account.id.borrow() {
             Some(id) => {
                 let mut library = self.library.borrow_mut();
                 library.note_changes(self.platform.now_ms());
-                self.platform.save_account(id, &library.to_json());
+                self.platform.save_account(id, &library.to_json())
             }
-            None => self.platform.save(&self.library.borrow().to_json()),
+            None => {
+                self.platform.save(&self.library.borrow().to_json());
+                false
+            }
         }
     }
 }
@@ -179,8 +183,10 @@ impl AppState {
             // Now ask for what this account's copy here lacks.
             return true;
         }
-        let playing = self.current().filter(|_| self.is_playing());
-        if let Some(at) = &playing {
+        let held = self
+            .current()
+            .filter(|_| self.is_loaded() || self.is_playing());
+        if let Some(at) = held.as_ref().filter(|_| self.is_playing()) {
             if Library::is_removed_by(reply, &at.show) {
                 account.recheck.set(true);
                 return false;
@@ -194,8 +200,9 @@ impl AppState {
             let taken = library.take(reply);
             // Only once all of the account's is here can the guest's be fitted into it.
             let moved = !reply.more && library.settle_in();
-            if playing.is_some() {
-                library.current = playing;
+            // The player holds this one, playing or paused: what is shown must be what sounds.
+            if let Some(at) = held.filter(|at| library.show(&at.show).is_some()) {
+                library.current = Some(at);
             }
             library.note_changes(now);
             (taken, before, moved, library.unconfirmed())
@@ -264,8 +271,7 @@ impl AppState {
             self.0.library.borrow_mut().claim(left);
         }
         account.id.replace(id.map(str::to_string));
-        self.save();
-        if was_guest {
+        if self.0.save() && was_guest {
             // Only now that the account's copy has it.
             platform.save(&Library::default().to_json());
         }
