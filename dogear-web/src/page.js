@@ -299,7 +299,8 @@ const PATIENCE_MS = 30000;
 export function dg_fetch(ticket, url) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), PATIENCE_MS);
-  fetch(url, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+  // Cookies go to the page's own site and no other.
+  fetch(url, { signal: stop.signal, credentials: 'same-origin', referrerPolicy: 'no-referrer' })
     .then(async (answer) => {
       if (!answer.ok) throw new Error('refused');
       if (/^(audio|video)\//.test(answer.headers.get('content-type') ?? '')) {
