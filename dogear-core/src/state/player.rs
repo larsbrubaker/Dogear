@@ -60,6 +60,8 @@ impl AppState {
     pub(super) fn show_saved_place(&self) {
         let library = self.library();
         let Some(at) = library.current.clone() else {
+            self.0.playback.pos.set(0.0);
+            self.0.playback.secs.set(0.0);
             return;
         };
         let progress = library.progress(&at);
@@ -151,6 +153,7 @@ impl AppState {
         }
         self.keep_place();
         self.save();
+        self.send_changes();
         request_draw();
     }
     pub fn skip_back(&self) {
@@ -205,7 +208,7 @@ impl AppState {
     }
 
     /// Write down where the current episode is.
-    fn keep_place(&self) {
+    pub(super) fn keep_place(&self) {
         let Some(at) = self.current() else { return };
         let playback = &self.0.playback;
         let (pos, secs) = (playback.pos.get(), playback.secs.get());
@@ -224,14 +227,27 @@ impl AppState {
         playback.saved_ms.set(at_ms);
     }
 
+    /// Stop the sound and let go of it.
+    pub(super) fn unload(&self) {
+        let playback = &self.0.playback;
+        if playback.loaded.replace(false) {
+            self.0.platform.stop();
+        }
+        playback.playing.set(false);
+        playback.waiting.set(false);
+    }
+
+    /// Move a paused sound to the place shown, which another device may have moved.
+    pub(super) fn move_to_place(&self) {
+        if self.0.playback.loaded.get() {
+            self.0.platform.seek(self.position());
+        }
+    }
+
     /// Empty the player, keeping the place.
     pub(super) fn let_go(&self) {
         self.keep_place();
-        self.0.platform.stop();
-        let playback = &self.0.playback;
-        for flag in [&playback.playing, &playback.waiting, &playback.loaded] {
-            flag.set(false);
-        }
+        self.unload();
         self.0.library.borrow_mut().current = None;
         if self.screen() == Screen::Playing {
             self.back();
@@ -259,6 +275,7 @@ impl AppState {
         if now - playback.saved_ms.get() >= SAVE_EVERY_MS {
             self.keep_place();
             self.save();
+            self.send_place();
         }
         request_draw();
     }
@@ -338,5 +355,6 @@ impl AppState {
             self.keep_place();
         }
         self.save();
+        self.send_changes();
     }
 }

@@ -1,8 +1,7 @@
 //! The library: the shows you follow, how far you are in each episode, and your queue.
 //!
 //! Everything here is plain data with rules and no I/O. [`Library`] is also the saved format
-//! (JSON). Times are Unix milliseconds. Every [`Progress`] carries the time it last changed, so
-//! two devices' copies can later be merged by keeping the newer of each.
+//! (JSON). Times are Unix milliseconds. [`crate::sync`] merges two devices' copies.
 
 use std::collections::HashMap;
 
@@ -77,7 +76,7 @@ pub struct Show {
     pub refreshed_ms: i64,
 }
 
-fn normal_speed() -> f64 {
+pub(crate) fn normal_speed() -> f64 {
     1.0
 }
 
@@ -95,7 +94,7 @@ impl EpisodeRef {
             episode: episode.into(),
         }
     }
-    fn key(&self) -> String {
+    pub(crate) fn key(&self) -> String {
         format!("{}\n{}", self.show, self.episode)
     }
 }
@@ -132,11 +131,14 @@ impl Default for Settings {
 #[serde(default)]
 pub struct Library {
     pub shows: Vec<Show>,
-    progress: HashMap<String, Progress>,
+    /// By [`EpisodeRef::key`].
+    pub(crate) progress: HashMap<String, Progress>,
     pub queue: Vec<EpisodeRef>,
     /// What the player holds, playing or not.
     pub current: Option<EpisodeRef>,
     pub settings: Settings,
+    /// What the person's account is known to hold; empty for a guest.
+    pub(crate) ledger: crate::sync::Ledger,
 }
 
 impl Library {
@@ -199,10 +201,9 @@ impl Library {
     pub fn remove_show(&mut self, id: &str) -> Option<Show> {
         let index = self.shows.iter().position(|s| s.id == id)?;
         let show = self.shows.remove(index);
-        for episode in &show.episodes {
-            self.progress
-                .remove(&EpisodeRef::new(id, &episode.id).key());
-        }
+        // Its feed may no longer list everything you heard of it.
+        let prefix = EpisodeRef::new(id, "").key();
+        self.progress.retain(|key, _| !key.starts_with(&prefix));
         self.queue.retain(|at| at.show != id);
         if self.current.as_ref().is_some_and(|at| at.show == id) {
             self.current = None;

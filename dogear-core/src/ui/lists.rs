@@ -16,7 +16,7 @@ use super::rows::{episode_row, heading, note, title, Buttons, Card};
 use super::Ui;
 use crate::fonts::fa;
 use crate::model::{EpisodeRef, Kind, Show};
-use crate::state::{Screen, SearchList};
+use crate::state::{Keeping, Screen, Search, SearchList};
 use crate::theme;
 
 /// Episodes a show's page starts with, and how many more a tap brings.
@@ -45,6 +45,29 @@ fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
     match ui.state.notice() {
         Some(words) => column.add(note(&ui.fonts, &words)),
         None => column,
+    }
+}
+
+/// Where the library is kept, on a site with accounts; elsewhere, nothing.
+pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    match state.keeping() {
+        Keeping::Browser => column,
+        Keeping::Guest => {
+            let s = state.clone();
+            column
+                .add(note(
+                    fonts,
+                    "Sign in to have your shows, your place in each and your queue on every device.",
+                ))
+                .add(Box::new(text_button(fonts, "Sign in", false, move || {
+                    s.sign_in()
+                })))
+        }
+        Keeping::Account => column.add(note(
+            fonts,
+            "Kept in your Great Friends Games account. Files you add from a device stay on it.",
+        )),
     }
 }
 
@@ -87,6 +110,9 @@ pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
                 true,
                 move || s.open_tab(Screen::Add),
             )));
+            if state.keeping() == Keeping::Guest {
+                column = keeping(ui, column.add(Box::new(Painted::new(14.0, |_, _| {}))));
+            }
         }
     }
     let part =
@@ -150,7 +176,8 @@ pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
         }
     }
     drop(library);
-    ui.page("library", width, column)
+    column = column.add(Box::new(Painted::new(22.0, |_, _| {})));
+    ui.page("library", width, keeping(ui, column))
 }
 
 /// One show: what it is, and its episodes.
@@ -337,6 +364,13 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         .add(Box::new(row))
         .add(Box::new(files));
     column = notice(ui, column);
+    if state.keeping() == Keeping::Account && state.search() == Search::default() {
+        // Said before the first one is added: a private feed's address is a password.
+        column = column.add(note(
+            fonts,
+            "Shows you add are kept in your account, with the addresses of any feeds you paste.",
+        ));
+    }
 
     let search = state.search();
     for (name, list) in [

@@ -196,7 +196,7 @@ impl AppState {
                 self.0.platform.delete_file(key);
             }
         }
-        self.save();
+        self.saved_change();
         self.back();
     }
 
@@ -241,6 +241,7 @@ impl AppState {
             .iter()
             .filter(|s| {
                 s.episodes.is_empty()
+                    || s.refreshed_ms == 0
                     || (s.kind == Kind::Podcast && now - s.refreshed_ms > STALE_MS)
             })
             .map(|s| s.id.clone())
@@ -323,7 +324,7 @@ impl AppState {
     fn follow_read(&self, show: Show) {
         let id = show.id.clone();
         self.0.library.borrow_mut().add_show(show);
-        self.save();
+        self.saved_change();
         if self.screen() == Screen::Add {
             self.open(Screen::Show(id));
         }

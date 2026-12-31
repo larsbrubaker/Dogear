@@ -4,6 +4,9 @@
 //! element, the files kept in this browser (IndexedDB), and fetching; [`WebPlatform`] calls it,
 //! and it calls back through [`Calls`]. The library is one JSON blob in `localStorage`.
 //!
+//! On a site with accounts the page also carries the library to the signed-in person's account,
+//! and each account has its own copy here, `<STORAGE_KEY>.account.<account>`.
+//!
 //! `?car` in the address opens the car view, so a car can keep that as its bookmark.
 //!
 //! On native targets the crate is empty.
@@ -24,6 +27,12 @@ use wasm_bindgen::prelude::*;
 const CANVAS_ID: &str = "dogear-canvas";
 /// The `localStorage` key of the saved library.
 const STORAGE_KEY: &str = "dogear.v1";
+/// The `localStorage` key naming the account last signed in here.
+const ACCOUNT_KEY: &str = "dogear.account";
+
+fn account_storage(account: &str) -> LocalStorageSettings {
+    LocalStorageSettings::new(format!("{STORAGE_KEY}.account.{account}"))
+}
 
 #[wasm_bindgen(module = "/src/page.js")]
 extern "C" {
@@ -39,6 +48,10 @@ extern "C" {
     fn dg_pick_files();
     fn dg_delete_file(key: &str);
     fn dg_asked_for_car() -> bool;
+    fn dg_watch_site();
+    fn dg_send_sync(request: &str) -> bool;
+    fn dg_sign_in();
+    fn dg_forget(key: &str);
 }
 
 /// What the page tells the app.
@@ -86,6 +99,12 @@ impl Calls {
     pub fn shown(&self) {
         self.state.refresh_stale();
     }
+    pub fn site_ready(&self) {
+        self.state.site_ready();
+    }
+    pub fn site_replied(&self, status: u16, body: &str) {
+        self.state.site_replied(status, body);
+    }
     pub fn fetched(&self, ticket: f64, kind: &str, text: String) {
         let answer = match kind {
             "text" => Fetched::Text(text),
@@ -121,6 +140,29 @@ impl Platform for WebPlatform {
     fn save(&self, library: &str) {
         // Full or blocked storage (a private window) means this visit isn't kept.
         let _ = self.storage.save(library);
+    }
+    fn load_account(&self, account: &str) -> Option<String> {
+        account_storage(account).load()
+    }
+    fn save_account(&self, account: &str, library: &str) {
+        let _ = account_storage(account).save(library);
+    }
+    fn last_account(&self) -> Option<String> {
+        LocalStorageSettings::new(ACCOUNT_KEY).load()
+    }
+    fn set_last_account(&self, account: Option<&str>) {
+        match account {
+            Some(account) => {
+                let _ = LocalStorageSettings::new(ACCOUNT_KEY).save(account);
+            }
+            None => dg_forget(ACCOUNT_KEY),
+        }
+    }
+    fn send_sync(&self, request: &str) -> bool {
+        dg_send_sync(request)
+    }
+    fn open_sign_in(&self) {
+        dg_sign_in();
     }
     fn fetch(&self, ticket: u64, url: &str) {
         dg_fetch(ticket as f64, url);
@@ -185,6 +227,8 @@ pub fn main() -> Result<(), JsValue> {
             state: state.clone(),
         });
         state.refresh_stale();
+        dg_watch_site();
+        state.site_ready();
         Ok((build_app(&state, &fonts), Host))
     })
     .map_err(|err| JsValue::from_str(&err.to_string()))

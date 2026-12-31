@@ -13,7 +13,7 @@ next chapter, plays by itself. Hold new features to that.
 
 - `dogear-core`: everything testable. `model` is the library and its rules (also the saved
   format), `feed` / `directory` read feeds and searches, `state` is what every tap and audio event
-  does, `platform` is the seam to the browser, `ui` is the screens.
+  does, `sync` merges the library with an account's, `platform` is the seam to the browser, `ui` is the screens.
 - `dogear-web`: the browser. `src/page.js` has the audio element, IndexedDB files and fetching.
 - `web`: the page that loads it.
 
@@ -26,8 +26,14 @@ next chapter, plays by itself. Hold new features to that.
   screen locks.
 - **Your place is never lost.** Save while playing, not only on close. A feed dropping an episode
   you started, a failed load or a late event must not move or clear it.
+- **The account.** On greatfriendsgames.com the site's script joins the page and answers events on
+  `window`: `gfg:dogear` (a request, JSON) and `gfg:signin` out, `gfg:ready` and `gfg:dogear-reply`
+  in. The site's half of the rules is `gfg_site::dogear` in the site's repo; change both together.
+  What to send is found by comparing, so a new thing to keep goes in `sync.rs`'s `marks`, never in
+  the code that changes it. Nothing playing is ever interrupted by an answer.
 - **An address can be a secret.** Private feeds carry a key in the address: never log one, show one
-  in an error, or send one anywhere but its own host.
+  in an error, or send one anywhere but its own host
+  and the person's own account.
 - Every tappable thing goes through `kit::tappable` with a name for screen readers. The car view
   has no typing and only large targets.
 - Reproduce a bug in a failing test before fixing it. Files over 800 lines are due for splitting

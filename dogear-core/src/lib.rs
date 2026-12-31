@@ -7,6 +7,7 @@
 //!
 //! Modules, bottom up:
 //! - [`model`]: shows, episodes, progress; the saved library and what follows from it.
+//! - [`sync`]: keeping the library in an account, the same on every device.
 //! - [`dates`], [`feed`], [`directory`]: reading podcast feeds and the two search directories.
 //! - [`platform`]: the seam to the browser.
 //! - [`state`]: `AppState`, everything a tap or an audio event does.
@@ -19,6 +20,7 @@ pub mod fonts;
 pub mod model;
 pub mod platform;
 pub mod state;
+pub mod sync;
 pub mod theme;
 pub mod ui;
 

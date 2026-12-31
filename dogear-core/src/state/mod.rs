@@ -2,8 +2,9 @@
 //!
 //! Widgets hold a clone. Lists are rebuilt when [`AppState::version`] moves; the playing
 //! position is read live while painting, so a tick of the clock only repaints.
-//! [`player`] is playback, [`adding`] is searching, following and refreshing.
+//! [`player`] is playback, [`account`] keeps the library in an account, [`adding`] is searching, following and refreshing.
 
+mod account;
 mod adding;
 mod player;
 
@@ -17,6 +18,7 @@ use agg_gui::animation::request_draw;
 use crate::model::{EpisodeRef, Library, Progress};
 use crate::platform::Platform;
 
+pub use account::Keeping;
 use adding::Want;
 pub use adding::{Search, SearchList};
 pub use player::Sleep;
@@ -50,6 +52,7 @@ struct Inner {
     notice: RefCell<Option<String>>,
     art: RefCell<HashMap<String, Art>>,
     playback: player::Playback,
+    account: account::Account,
     search: RefCell<Search>,
     wants: RefCell<HashMap<u64, Want>>,
     next_ticket: Cell<u64>,
@@ -60,10 +63,7 @@ pub struct AppState(Rc<Inner>);
 
 impl AppState {
     pub fn new(platform: Rc<dyn Platform>) -> Self {
-        let library = platform
-            .load()
-            .and_then(|json| Library::from_json(&json))
-            .unwrap_or_default();
+        let (library, account) = account::load(&*platform);
         let state = Self(Rc::new(Inner {
             platform,
             library: RefCell::new(library),
@@ -73,6 +73,7 @@ impl AppState {
             notice: RefCell::default(),
             art: RefCell::default(),
             playback: player::Playback::default(),
+            account,
             search: RefCell::default(),
             wants: RefCell::default(),
             next_ticket: Cell::new(1),
@@ -90,10 +91,11 @@ impl AppState {
         request_draw();
     }
     fn save(&self) {
-        self.0.platform.save(&self.0.library.borrow().to_json());
+        self.0.save();
     }
     fn saved_change(&self) {
         self.save();
+        self.send_changes();
         self.changed();
     }
 

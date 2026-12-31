@@ -26,13 +26,16 @@ Audible and Libby books are copy-protected, so no other player can play them.
 
 ## Where your data is
 
-In your browser, and nowhere else. The library is in `localStorage` and added files are in
-IndexedDB. Searches go to Apple's podcast directory and the Internet Archive; sound comes straight
-from each show's own host. Treat a private feed's address as a password: Dogear keeps it in this
-browser and never logs it.
+In your browser. The library is in `localStorage` and added files are in IndexedDB. Searches go to
+Apple's podcast directory and the Internet Archive; sound comes straight from each show's own host.
+Clearing the browser's data clears your library.
 
-Clearing the browser's data clears your library. [docs/PLAN.md](docs/PLAN.md) says how an account
-will fix that.
+On [Great Friends Games](https://greatfriendsgames.com/dogear) you can sign in, and your shows, your
+place in each and your queue are kept in your account too, the same on every device. Your own files
+stay in the browser you added them to.
+
+Treat a private feed's address as a password. Dogear never logs it. Signed in, it is kept in your
+account with the rest of your library.
 
 ## Build it
 

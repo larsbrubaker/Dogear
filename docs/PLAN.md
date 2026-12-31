@@ -45,9 +45,8 @@ hands-on review:
    - Do the steering wheel's buttons reach the page?
    - Does an iPhone go on to a book's next chapter with the screen locked, installed on the Home
      Screen? WebKit has open reports of trouble here.
-3. **On Great Friends Games, with your account.** Served at `/play/dogear/`. The page's bridge
-   carries the library to the signed-in person's rows in D1, as it does for 7 Minute Workout.
-   Details below.
+3. **On Great Friends Games, with your account** (built). Served at `/play/dogear/`. The page's
+   bridge carries the library to the signed-in person's rows in D1. Details below.
 4. **Link the other copies.** GitHub Pages and a desktop app show a short code; you approve it on
    the site while signed in; that copy gets its own key, which you can take away. No password is
    ever typed into Dogear.
@@ -58,21 +57,19 @@ hands-on review:
 
 ## Step 3 in detail
 
-- **What is kept:** shows followed (address, kind, title, speed), progress for each started
-  episode, the queue, and settings except the car view, which belongs to the device. Episode lists
-  are not kept; each device reads them itself.
-- **Merging:** each progress entry carries the time it changed, and the newer wins, entry by entry.
-  Following and removing a show need the same, so a removal must leave a dated mark, or another
-  device would bring the show back. That mark is not in the saved format yet.
-- **When:** on opening, on pause, on an episode's end, and every minute or so while playing. That
-  is what lets the car pick up where the phone stopped.
-- **Private feeds:** their addresses would be stored in the account. They must stay out of logs,
-  and the person should be told before the first one is saved.
-- **The feed helper:** a signed-in-only endpoint that reads one feed and returns it. It must refuse
-  private network addresses, anything that isn't a feed, and large answers, or it becomes a proxy
-  for strangers.
-- **Whose changes:** a shared browser must not put one person's library into another's account. 7
-  Minute Workout's account key solves this; use the same one.
+- **What is kept:** shows followed (address, kind, title, speed), the place in each started episode,
+  and the queue. The car view belongs to the device. Episode lists are not kept, but an episode you
+  are in the middle of travels with its place, so it can be resumed before its show has been read.
+- **Merging:** the newest change of each entry wins, entry by entry, and something removed leaves a
+  dated mark so that another device doesn't bring it back. `dogear-core/src/sync.rs` has the rules.
+- **When:** on opening, on every change and pause, and each minute while playing.
+- **A shared browser:** each account has its own copy there, and changes carry the account they were
+  made under, so one person's listening can't land in another's.
+- **Private feeds:** their addresses are stored in the account. The Add screen says so first, and
+  the site keeps requests out of its logs.
+- **Not built: the feed helper**, a signed-in-only endpoint that reads one feed whose host refuses
+  web pages. It must refuse private network addresses, anything that isn't a feed, and large
+  answers, or it becomes a proxy for strangers.
 
 ## Left out on purpose
 

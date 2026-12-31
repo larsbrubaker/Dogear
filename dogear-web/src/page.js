@@ -243,3 +243,34 @@ export function dg_art(url) {
 export function dg_asked_for_car() {
   return new URLSearchParams(location.search).has('car');
 }
+
+// ---- the account, on a site that has them ----
+//
+// On greatfriendsgames.com the site adds a script to this page that carries the library to and
+// from the signed-in person's account: this only sends and hears events on window. Anywhere else
+// nobody answers.
+
+let siteThere = false;
+
+export function dg_watch_site() {
+  window.addEventListener('gfg:ready', () => { siteThere = true; app.site_ready(); });
+  window.addEventListener('gfg:dogear-reply', (e) => {
+    siteThere = true;
+    app.site_replied(Number(e.detail?.status) || 0, String(e.detail?.body ?? ''));
+  });
+}
+
+// Sent whether or not the site's script has been heard from: it may have said it was ready
+// before this was here to listen, and its answer is then the first sign of it.
+export function dg_send_sync(request) {
+  window.dispatchEvent(new CustomEvent('gfg:dogear', { detail: request }));
+  return siteThere;
+}
+
+export function dg_sign_in() {
+  window.dispatchEvent(new CustomEvent('gfg:signin'));
+}
+
+export function dg_forget(key) {
+  try { localStorage.removeItem(key); } catch {}
+}

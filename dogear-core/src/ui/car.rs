@@ -7,6 +7,7 @@ use super::kit::{
     cut, draw_text, play_button, skip_button, text_button, wrap, Align, Cover, Painted, SeekBar,
     Style,
 };
+use super::lists::keeping;
 use super::rows::{episode_card, heading, note};
 use super::Ui;
 use crate::theme;
@@ -114,6 +115,7 @@ fn choices(ui: &Ui, height: f64) -> Box<dyn Widget> {
             fonts,
             "Add shows on your phone or computer, or leave the car view to add them here.",
         ));
+        column = keeping(ui, column);
     }
     let row = (space / list.len().clamp(1, room) as f64 - 8.0).clamp(ROW, 140.0);
     for at in list.iter().take(room) {

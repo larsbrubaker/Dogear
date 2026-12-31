@@ -3,6 +3,7 @@
 //! events, so they work while the page is hidden and nothing is being drawn.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 /// What the player is told to play.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,6 +39,17 @@ pub trait Platform {
     fn load(&self) -> Option<String>;
     fn save(&self, library: &str);
 
+    // A copy for each account that has signed in here, beside the guest's (`load`, `save`).
+    fn load_account(&self, account: &str) -> Option<String>;
+    fn save_account(&self, account: &str, library: &str);
+    /// Who was signed in when the app last ran here.
+    fn last_account(&self) -> Option<String>;
+    fn set_last_account(&self, account: Option<&str>);
+    /// Hand the site a request (JSON), answered by `AppState::site_replied`. Returns whether a
+    /// site is known to be there to answer.
+    fn send_sync(&self, request: &str) -> bool;
+    fn open_sign_in(&self);
+
     /// Read `url`, answering `AppState::fetched` with `ticket`.
     fn fetch(&self, ticket: u64, url: &str);
     /// Read a picture, answering `AppState::art_loaded` or `art_missing`.
@@ -65,6 +77,12 @@ pub struct RecordingPlatform {
     pub fetches: RefCell<Vec<(u64, String)>>,
     pub calls: RefCell<Vec<String>>,
     pub tracks: RefCell<Vec<Track>>,
+    pub accounts: RefCell<HashMap<String, String>>,
+    pub last: RefCell<Option<String>>,
+    /// Whether it is on a site with accounts.
+    pub site: Cell<bool>,
+    /// What was sent there.
+    pub sent: RefCell<Vec<String>>,
 }
 
 impl RecordingPlatform {
@@ -88,6 +106,27 @@ impl Platform for RecordingPlatform {
     }
     fn save(&self, library: &str) {
         self.saved.replace(Some(library.into()));
+    }
+    fn load_account(&self, account: &str) -> Option<String> {
+        self.accounts.borrow().get(account).cloned()
+    }
+    fn save_account(&self, account: &str, library: &str) {
+        self.accounts
+            .borrow_mut()
+            .insert(account.into(), library.into());
+    }
+    fn last_account(&self) -> Option<String> {
+        self.last.borrow().clone()
+    }
+    fn set_last_account(&self, account: Option<&str>) {
+        self.last.replace(account.map(str::to_string));
+    }
+    fn send_sync(&self, request: &str) -> bool {
+        self.sent.borrow_mut().push(request.into());
+        self.site.get()
+    }
+    fn open_sign_in(&self) {
+        self.note("sign in");
     }
     fn fetch(&self, ticket: u64, url: &str) {
         self.fetches.borrow_mut().push((ticket, url.into()));
