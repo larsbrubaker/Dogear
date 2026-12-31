@@ -32,6 +32,25 @@ async function get(url: string): Promise<Response> {
   return answer;
 }
 
+let held: { book: string; chapters: Promise<string[]> } | null = null;
+
+/** The text of a chapter, numbered from "001". A book's text is one file; the last one is held. */
+async function chapter(book: string, id: string): Promise<string> {
+  if (held?.book !== book) {
+    const text = get(at(`books/${book}/text.txt`)).then((answer) => answer.text());
+    held = { book, chapters: text.then((all) => all.split("\f")) };
+  }
+  const holding = held;
+  const chapters = await holding.chapters.catch((why) => {
+    // So that the next try asks again.
+    if (held === holding) held = null;
+    throw why;
+  });
+  const text = chapters[Number(id) - 1];
+  if (!text) throw new Error(`${book} has no chapter ${id}`);
+  return text;
+}
+
 /** The voice's model, from the Cache or downloaded. */
 async function model(progress: (percent: number) => void): Promise<Blob> {
   const key = at("voice/model.gguf");
@@ -134,8 +153,7 @@ export function wav(sound: Blob[]): Blob {
 async function read(media: string, into: Reading, signal: AbortSignal, progress: (percent: number) => void): Promise<void> {
   const [voice, ...place] = media.split("/");
   try {
-    const text = await (await get(at(`books/${place.join("/")}.txt`))).text();
-    const all = passages(text);
+    const all = passages(await chapter(place[0], place[1]));
     // Where it got to, so that a second try goes on from there.
     let next = 0;
     for (let tries = 0; next < all.length && !signal.aborted; ) {

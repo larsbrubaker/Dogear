@@ -10,7 +10,8 @@ use site::*;
 #[test]
 fn the_voice_chosen_for_a_book_follows_and_stays() {
     use dogear_core::shelf::{shows, BOOKS};
-    let list = include_str!("../../web/public/books/books.json");
+    let list = r#"{"shows":[{"id":"monte-cristo","kind":"book","title":"It","episodes":[
+        {"id":"001","title":"One","media":"read:monte-cristo/001","secs":1100}]}]}"#;
     let book = shows(list, BOOKS, NOW).unwrap().remove(0);
     let (id, chapter) = (book.id.clone(), EpisodeRef::new(&book.id, "001"));
     let site = Site::new();

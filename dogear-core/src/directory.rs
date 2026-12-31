@@ -176,15 +176,22 @@ fn reader(description: &str) -> Option<String> {
     (!name.is_empty()).then(|| format!("read by {}", name.join(" ")))
 }
 
+/// How long a book is: `54 h`, or with minutes for a short one.
+pub fn hours(secs: f64) -> String {
+    if secs >= 36_000.0 {
+        format!("{:.0} h", secs / 3600.0)
+    } else {
+        length(secs)
+    }
+}
+
 /// `54 h · read by David Clarke · Alexandre Dumas`: LibriVox has many books several times over.
 /// The author is last because it is what they share, and the first to be cut short.
 fn about_book(r: &Value, author: &str) -> String {
     let mut words = Vec::new();
     let secs = parse_length(&text(r, "runtime"));
-    if secs >= 36_000.0 {
-        words.push(format!("{:.0} h", secs / 3600.0));
-    } else if secs > 0.0 {
-        words.push(length(secs));
+    if secs > 0.0 {
+        words.push(hours(secs));
     }
     let year: String = text(r, "date").chars().take(4).collect();
     if let Some(reader) = reader(&text(r, "description")) {

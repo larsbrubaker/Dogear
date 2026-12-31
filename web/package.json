@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "voice": "bun scripts/get-voice.ts",
-    "dev": "bun run voice && vite",
-    "build": "bun run voice && vite build",
+    "books": "bun scripts/get-books.ts",
+    "dev": "bun run voice && bun run books && vite",
+    "build": "bun run voice && bun run books && vite build",
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "wasm": "wasm-pack build ../dogear-web --target web --out-dir ../web/public/pkg --no-typescript"

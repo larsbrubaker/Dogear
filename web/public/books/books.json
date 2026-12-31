@@ -1,715 +1,183 @@
-{
- "shows": [
-  {
-   "id": "monte-cristo",
-   "kind": "book",
-   "title": "The Count of Monte Cristo",
-   "author": "Alexandre Dumas",
-   "art": "books/monte-cristo/cover.jpg",
-   "episodes": [
-    {
-     "id": "001",
-     "title": "1. Marseilles—The Arrival",
-     "media": "read:monte-cristo/001",
-     "secs": 1079
-    },
-    {
-     "id": "002",
-     "title": "2. Father and Son",
-     "media": "read:monte-cristo/002",
-     "secs": 856
-    },
-    {
-     "id": "003",
-     "title": "3. The Catalans",
-     "media": "read:monte-cristo/003",
-     "secs": 1334
-    },
-    {
-     "id": "004",
-     "title": "4. Conspiracy",
-     "media": "read:monte-cristo/004",
-     "secs": 761
-    },
-    {
-     "id": "005",
-     "title": "5. The Marriage Feast",
-     "media": "read:monte-cristo/005",
-     "secs": 1899
-    },
-    {
-     "id": "006",
-     "title": "6. The Deputy Procureur du Roi",
-     "media": "read:monte-cristo/006",
-     "secs": 1440
-    },
-    {
-     "id": "007",
-     "title": "7. The Examination",
-     "media": "read:monte-cristo/007",
-     "secs": 1196
-    },
-    {
-     "id": "008",
-     "title": "8. The Château d’If",
-     "media": "read:monte-cristo/008",
-     "secs": 1094
-    },
-    {
-     "id": "009",
-     "title": "9. The Evening of the Betrothal",
-     "media": "read:monte-cristo/009",
-     "secs": 628
-    },
-    {
-     "id": "010",
-     "title": "10. The King’s Closet at the Tuileries",
-     "media": "read:monte-cristo/010",
-     "secs": 959
-    },
-    {
-     "id": "011",
-     "title": "11. The Corsican Ogre",
-     "media": "read:monte-cristo/011",
-     "secs": 1000
-    },
-    {
-     "id": "012",
-     "title": "12. Father and Son",
-     "media": "read:monte-cristo/012",
-     "secs": 876
-    },
-    {
-     "id": "013",
-     "title": "13. The Hundred Days",
-     "media": "read:monte-cristo/013",
-     "secs": 849
-    },
-    {
-     "id": "014",
-     "title": "14. The Two Prisoners",
-     "media": "read:monte-cristo/014",
-     "secs": 1070
-    },
-    {
-     "id": "015",
-     "title": "15. Number 34 and Number 27",
-     "media": "read:monte-cristo/015",
-     "secs": 1847
-    },
-    {
-     "id": "016",
-     "title": "16. A Learned Italian",
-     "media": "read:monte-cristo/016",
-     "secs": 1437
-    },
-    {
-     "id": "017",
-     "title": "17. The Abbé’s Chamber",
-     "media": "read:monte-cristo/017",
-     "secs": 2655
-    },
-    {
-     "id": "018",
-     "title": "18. The Treasure",
-     "media": "read:monte-cristo/018",
-     "secs": 1595
-    },
-    {
-     "id": "019",
-     "title": "19. The Third Attack",
-     "media": "read:monte-cristo/019",
-     "secs": 1347
-    },
-    {
-     "id": "020",
-     "title": "20. The Cemetery of the Château d’If",
-     "media": "read:monte-cristo/020",
-     "secs": 671
-    },
-    {
-     "id": "021",
-     "title": "21. The Island of Tiboulen",
-     "media": "read:monte-cristo/021",
-     "secs": 1277
-    },
-    {
-     "id": "022",
-     "title": "22. The Smugglers",
-     "media": "read:monte-cristo/022",
-     "secs": 1009
-    },
-    {
-     "id": "023",
-     "title": "23. The Island of Monte Cristo",
-     "media": "read:monte-cristo/023",
-     "secs": 1043
-    },
-    {
-     "id": "024",
-     "title": "24. The Secret Cave",
-     "media": "read:monte-cristo/024",
-     "secs": 1092
-    },
-    {
-     "id": "025",
-     "title": "25. The Unknown",
-     "media": "read:monte-cristo/025",
-     "secs": 1082
-    },
-    {
-     "id": "026",
-     "title": "26. The Pont du Gard Inn",
-     "media": "read:monte-cristo/026",
-     "secs": 1903
-    },
-    {
-     "id": "027",
-     "title": "27. The Story",
-     "media": "read:monte-cristo/027",
-     "secs": 1759
-    },
-    {
-     "id": "028",
-     "title": "28. The Prison Register",
-     "media": "read:monte-cristo/028",
-     "secs": 797
-    },
-    {
-     "id": "029",
-     "title": "29. The House of Morrel & Son",
-     "media": "read:monte-cristo/029",
-     "secs": 1482
-    },
-    {
-     "id": "030",
-     "title": "30. The Fifth of September",
-     "media": "read:monte-cristo/030",
-     "secs": 1931
-    },
-    {
-     "id": "031",
-     "title": "31. Italy: Sinbad the Sailor",
-     "media": "read:monte-cristo/031",
-     "secs": 2961
-    },
-    {
-     "id": "032",
-     "title": "32. The Waking",
-     "media": "read:monte-cristo/032",
-     "secs": 780
-    },
-    {
-     "id": "033",
-     "title": "33. Roman Bandits",
-     "media": "read:monte-cristo/033",
-     "secs": 3777
-    },
-    {
-     "id": "034",
-     "title": "34. The Colosseum",
-     "media": "read:monte-cristo/034",
-     "secs": 3709
-    },
-    {
-     "id": "035",
-     "title": "35. La Mazzolata",
-     "media": "read:monte-cristo/035",
-     "secs": 1821
-    },
-    {
-     "id": "036",
-     "title": "36. The Carnival at Rome",
-     "media": "read:monte-cristo/036",
-     "secs": 2187
-    },
-    {
-     "id": "037",
-     "title": "37. The Catacombs of Saint Sebastian",
-     "media": "read:monte-cristo/037",
-     "secs": 2051
-    },
-    {
-     "id": "038",
-     "title": "38. The Rendezvous",
-     "media": "read:monte-cristo/038",
-     "secs": 1059
-    },
-    {
-     "id": "039",
-     "title": "39. The Guests",
-     "media": "read:monte-cristo/039",
-     "secs": 941
-    },
-    {
-     "id": "040",
-     "title": "40. The Breakfast",
-     "media": "read:monte-cristo/040",
-     "secs": 2845
-    },
-    {
-     "id": "041",
-     "title": "41. The Presentation",
-     "media": "read:monte-cristo/041",
-     "secs": 1743
-    },
-    {
-     "id": "042",
-     "title": "42. Monsieur Bertuccio",
-     "media": "read:monte-cristo/042",
-     "secs": 546
-    },
-    {
-     "id": "043",
-     "title": "43. The House at Auteuil",
-     "media": "read:monte-cristo/043",
-     "secs": 809
-    },
-    {
-     "id": "044",
-     "title": "44. The Vendetta",
-     "media": "read:monte-cristo/044",
-     "secs": 2878
-    },
-    {
-     "id": "045",
-     "title": "45. The Rain of Blood",
-     "media": "read:monte-cristo/045",
-     "secs": 1836
-    },
-    {
-     "id": "046",
-     "title": "46. Unlimited Credit",
-     "media": "read:monte-cristo/046",
-     "secs": 1740
-    },
-    {
-     "id": "047",
-     "title": "47. The Dappled Grays",
-     "media": "read:monte-cristo/047",
-     "secs": 1774
-    },
-    {
-     "id": "048",
-     "title": "48. Ideology",
-     "media": "read:monte-cristo/048",
-     "secs": 1550
-    },
-    {
-     "id": "049",
-     "title": "49. Haydée",
-     "media": "read:monte-cristo/049",
-     "secs": 654
-    },
-    {
-     "id": "050",
-     "title": "50. The Morrel Family",
-     "media": "read:monte-cristo/050",
-     "secs": 1179
-    },
-    {
-     "id": "051",
-     "title": "51. Pyramus and Thisbe",
-     "media": "read:monte-cristo/051",
-     "secs": 1688
-    },
-    {
-     "id": "052",
-     "title": "52. Toxicology",
-     "media": "read:monte-cristo/052",
-     "secs": 2162
-    },
-    {
-     "id": "053",
-     "title": "53. Robert le Diable",
-     "media": "read:monte-cristo/053",
-     "secs": 2109
-    },
-    {
-     "id": "054",
-     "title": "54. A Flurry in Stocks",
-     "media": "read:monte-cristo/054",
-     "secs": 1402
-    },
-    {
-     "id": "055",
-     "title": "55. Major Cavalcanti",
-     "media": "read:monte-cristo/055",
-     "secs": 1210
-    },
-    {
-     "id": "056",
-     "title": "56. Andrea Cavalcanti",
-     "media": "read:monte-cristo/056",
-     "secs": 1504
-    },
-    {
-     "id": "057",
-     "title": "57. In the Lucern Patch",
-     "media": "read:monte-cristo/057",
-     "secs": 1515
-    },
-    {
-     "id": "058",
-     "title": "58. M. Noirtier de Villefort",
-     "media": "read:monte-cristo/058",
-     "secs": 1130
-    },
-    {
-     "id": "059",
-     "title": "59. The Will",
-     "media": "read:monte-cristo/059",
-     "secs": 1046
-    },
-    {
-     "id": "060",
-     "title": "60. The Telegraph",
-     "media": "read:monte-cristo/060",
-     "secs": 1244
-    },
-    {
-     "id": "061",
-     "title": "61. How a Gardener May Get Rid of the Dormice That Eat His Peaches",
-     "media": "read:monte-cristo/061",
-     "secs": 1043
-    },
-    {
-     "id": "062",
-     "title": "62. Ghosts",
-     "media": "read:monte-cristo/062",
-     "secs": 990
-    },
-    {
-     "id": "063",
-     "title": "63. The Dinner",
-     "media": "read:monte-cristo/063",
-     "secs": 1162
-    },
-    {
-     "id": "064",
-     "title": "64. The Beggar",
-     "media": "read:monte-cristo/064",
-     "secs": 1048
-    },
-    {
-     "id": "065",
-     "title": "65. A Conjugal Scene",
-     "media": "read:monte-cristo/065",
-     "secs": 1231
-    },
-    {
-     "id": "066",
-     "title": "66. Matrimonial Projects",
-     "media": "read:monte-cristo/066",
-     "secs": 1126
-    },
-    {
-     "id": "067",
-     "title": "67. The Office of the King’s Attorney",
-     "media": "read:monte-cristo/067",
-     "secs": 1456
-    },
-    {
-     "id": "068",
-     "title": "68. A Summer Ball",
-     "media": "read:monte-cristo/068",
-     "secs": 760
-    },
-    {
-     "id": "069",
-     "title": "69. The Inquiry",
-     "media": "read:monte-cristo/069",
-     "secs": 1068
-    },
-    {
-     "id": "070",
-     "title": "70. The Ball",
-     "media": "read:monte-cristo/070",
-     "secs": 1047
-    },
-    {
-     "id": "071",
-     "title": "71. Bread and Salt",
-     "media": "read:monte-cristo/071",
-     "secs": 457
-    },
-    {
-     "id": "072",
-     "title": "72. Madame de Saint-Méran",
-     "media": "read:monte-cristo/072",
-     "secs": 1428
-    },
-    {
-     "id": "073",
-     "title": "73. The Promise",
-     "media": "read:monte-cristo/073",
-     "secs": 3188
-    },
-    {
-     "id": "074",
-     "title": "74. The Villefort Family Vault",
-     "media": "read:monte-cristo/074",
-     "secs": 1084
-    },
-    {
-     "id": "075",
-     "title": "75. A Signed Statement",
-     "media": "read:monte-cristo/075",
-     "secs": 1288
-    },
-    {
-     "id": "076",
-     "title": "76. Progress of Cavalcanti the Younger",
-     "media": "read:monte-cristo/076",
-     "secs": 1165
-    },
-    {
-     "id": "077",
-     "title": "77. Haydée",
-     "media": "read:monte-cristo/077",
-     "secs": 2768
-    },
-    {
-     "id": "078",
-     "title": "78. We Hear from Yanina",
-     "media": "read:monte-cristo/078",
-     "secs": 2491
-    },
-    {
-     "id": "079",
-     "title": "79. The Lemonade",
-     "media": "read:monte-cristo/079",
-     "secs": 1381
-    },
-    {
-     "id": "080",
-     "title": "80. The Accusation",
-     "media": "read:monte-cristo/080",
-     "secs": 683
-    },
-    {
-     "id": "081",
-     "title": "81. The Room of the Retired Baker",
-     "media": "read:monte-cristo/081",
-     "secs": 1941
-    },
-    {
-     "id": "082",
-     "title": "82. The Burglary",
-     "media": "read:monte-cristo/082",
-     "secs": 1534
-    },
-    {
-     "id": "083",
-     "title": "83. The Hand of God",
-     "media": "read:monte-cristo/083",
-     "secs": 687
-    },
-    {
-     "id": "084",
-     "title": "84. Beauchamp",
-     "media": "read:monte-cristo/084",
-     "secs": 719
-    },
-    {
-     "id": "085",
-     "title": "85. The Journey",
-     "media": "read:monte-cristo/085",
-     "secs": 1177
-    },
-    {
-     "id": "086",
-     "title": "86. The Trial",
-     "media": "read:monte-cristo/086",
-     "secs": 1557
-    },
-    {
-     "id": "087",
-     "title": "87. The Challenge",
-     "media": "read:monte-cristo/087",
-     "secs": 763
-    },
-    {
-     "id": "088",
-     "title": "88. The Insult",
-     "media": "read:monte-cristo/088",
-     "secs": 1123
-    },
-    {
-     "id": "089",
-     "title": "89. The Night",
-     "media": "read:monte-cristo/089",
-     "secs": 1025
-    },
-    {
-     "id": "090",
-     "title": "90. The Meeting",
-     "media": "read:monte-cristo/090",
-     "secs": 1410
-    },
-    {
-     "id": "091",
-     "title": "91. Mother and Son",
-     "media": "read:monte-cristo/091",
-     "secs": 767
-    },
-    {
-     "id": "092",
-     "title": "92. The Suicide",
-     "media": "read:monte-cristo/092",
-     "secs": 1059
-    },
-    {
-     "id": "093",
-     "title": "93. Valentine",
-     "media": "read:monte-cristo/093",
-     "secs": 878
-    },
-    {
-     "id": "094",
-     "title": "94. Maximilian’s Avowal",
-     "media": "read:monte-cristo/094",
-     "secs": 1334
-    },
-    {
-     "id": "095",
-     "title": "95. Father and Daughter",
-     "media": "read:monte-cristo/095",
-     "secs": 1123
-    },
-    {
-     "id": "096",
-     "title": "96. The Contract",
-     "media": "read:monte-cristo/096",
-     "secs": 1274
-    },
-    {
-     "id": "097",
-     "title": "97. The Departure for Belgium",
-     "media": "read:monte-cristo/097",
-     "secs": 745
-    },
-    {
-     "id": "098",
-     "title": "98. The Bell and Bottle Tavern",
-     "media": "read:monte-cristo/098",
-     "secs": 1523
-    },
-    {
-     "id": "099",
-     "title": "99. The Law",
-     "media": "read:monte-cristo/099",
-     "secs": 1176
-    },
-    {
-     "id": "100",
-     "title": "100. The Apparition",
-     "media": "read:monte-cristo/100",
-     "secs": 837
-    },
-    {
-     "id": "101",
-     "title": "101. Locusta",
-     "media": "read:monte-cristo/101",
-     "secs": 657
-    },
-    {
-     "id": "102",
-     "title": "102. Valentine",
-     "media": "read:monte-cristo/102",
-     "secs": 687
-    },
-    {
-     "id": "103",
-     "title": "103. Maximilian",
-     "media": "read:monte-cristo/103",
-     "secs": 1026
-    },
-    {
-     "id": "104",
-     "title": "104. Danglars’ Signature",
-     "media": "read:monte-cristo/104",
-     "secs": 1211
-    },
-    {
-     "id": "105",
-     "title": "105. The Cemetery of Père-Lachaise",
-     "media": "read:monte-cristo/105",
-     "secs": 1538
-    },
-    {
-     "id": "106",
-     "title": "106. Dividing the Proceeds",
-     "media": "read:monte-cristo/106",
-     "secs": 1818
-    },
-    {
-     "id": "107",
-     "title": "107. The Lions’ Den",
-     "media": "read:monte-cristo/107",
-     "secs": 903
-    },
-    {
-     "id": "108",
-     "title": "108. The Judge",
-     "media": "read:monte-cristo/108",
-     "secs": 1177
-    },
-    {
-     "id": "109",
-     "title": "109. The Assizes",
-     "media": "read:monte-cristo/109",
-     "secs": 681
-    },
-    {
-     "id": "110",
-     "title": "110. The Indictment",
-     "media": "read:monte-cristo/110",
-     "secs": 889
-    },
-    {
-     "id": "111",
-     "title": "111. Expiation",
-     "media": "read:monte-cristo/111",
-     "secs": 1051
-    },
-    {
-     "id": "112",
-     "title": "112. The Departure",
-     "media": "read:monte-cristo/112",
-     "secs": 1781
-    },
-    {
-     "id": "113",
-     "title": "113. The Past",
-     "media": "read:monte-cristo/113",
-     "secs": 1453
-    },
-    {
-     "id": "114",
-     "title": "114. Peppino",
-     "media": "read:monte-cristo/114",
-     "secs": 1279
-    },
-    {
-     "id": "115",
-     "title": "115. Luigi Vampa’s Bill of Fare",
-     "media": "read:monte-cristo/115",
-     "secs": 740
-    },
-    {
-     "id": "116",
-     "title": "116. The Pardon",
-     "media": "read:monte-cristo/116",
-     "secs": 587
-    },
-    {
-     "id": "117",
-     "title": "117. The Fifth of October",
-     "media": "read:monte-cristo/117",
-     "secs": 1690
-    }
-   ]
-  }
- ]
-}
+{"shows": [
+{"id": "the-adventures-of-huckleberry-finn", "kind": "book", "title": "The Adventures of Huckleberry Finn", "author": "Mark Twain", "art": "books/the-adventures-of-huckleberry-finn/cover.jpg", "secs": 38020},
+{"id": "the-adventures-of-sherlock-holmes", "kind": "book", "title": "The Adventures of Sherlock Holmes", "author": "Arthur Conan Doyle", "art": "books/the-adventures-of-sherlock-holmes/cover.jpg", "secs": 35995},
+{"id": "the-adventures-of-tom-sawyer", "kind": "book", "title": "The Adventures of Tom Sawyer", "author": "Mark Twain", "art": "books/the-adventures-of-tom-sawyer/cover.jpg", "secs": 24156},
+{"id": "the-age-of-innocence", "kind": "book", "title": "The Age of Innocence", "author": "Edith Wharton", "art": "books/the-age-of-innocence/cover.jpg", "secs": 34878},
+{"id": "alices-adventures-in-wonderland", "kind": "book", "title": "Alice’s Adventures in Wonderland", "author": "Lewis Carroll", "art": "books/alices-adventures-in-wonderland/cover.jpg", "secs": 9092},
+{"id": "all-quiet-on-the-western-front", "kind": "book", "title": "All Quiet on the Western Front", "author": "Erich Maria Remarque", "art": "books/all-quiet-on-the-western-front/cover.jpg", "secs": 21534},
+{"id": "anna-karenina", "kind": "book", "title": "Anna Karenina", "author": "Leo Tolstoy", "art": "books/anna-karenina/cover.jpg", "secs": 120538},
+{"id": "anne-of-avonlea", "kind": "book", "title": "Anne of Avonlea", "author": "L. M. Montgomery", "art": "books/anne-of-avonlea/cover.jpg", "secs": 30561},
+{"id": "anne-of-green-gables", "kind": "book", "title": "Anne of Green Gables", "author": "L. M. Montgomery", "art": "books/anne-of-green-gables/cover.jpg", "secs": 35270},
+{"id": "around-the-world-in-eighty-days", "kind": "book", "title": "Around the World in Eighty Days", "author": "Jules Verne", "art": "books/around-the-world-in-eighty-days/cover.jpg", "secs": 21641},
+{"id": "the-art-of-war", "kind": "book", "title": "The Art of War", "author": "Sun Tzu", "art": "books/the-art-of-war/cover.jpg", "secs": 7695},
+{"id": "the-autobiography-of-benjamin-franklin", "kind": "book", "title": "The Autobiography of Benjamin Franklin", "author": "Benjamin Franklin", "art": "books/the-autobiography-of-benjamin-franklin/cover.jpg", "secs": 22245},
+{"id": "the-awakening", "kind": "book", "title": "The Awakening", "author": "Kate Chopin", "art": "books/the-awakening/cover.jpg", "secs": 17145},
+{"id": "babbitt", "kind": "book", "title": "Babbitt", "author": "Sinclair Lewis", "art": "books/babbitt/cover.jpg", "secs": 42197},
+{"id": "black-beauty", "kind": "book", "title": "Black Beauty", "author": "Anna Sewell", "art": "books/black-beauty/cover.jpg", "secs": 20588},
+{"id": "bleak-house", "kind": "book", "title": "Bleak House", "author": "Charles Dickens", "art": "books/bleak-house/cover.jpg", "secs": 121741},
+{"id": "the-brothers-karamazov", "kind": "book", "title": "The Brothers Karamazov", "author": "Fyodor Dostoevsky", "art": "books/the-brothers-karamazov/cover.jpg", "secs": 120273},
+{"id": "the-call-of-the-wild", "kind": "book", "title": "The Call of the Wild", "author": "Jack London", "art": "books/the-call-of-the-wild/cover.jpg", "secs": 10944},
+{"id": "candide", "kind": "book", "title": "Candide", "author": "Voltaire", "art": "books/candide/cover.jpg", "secs": 11610},
+{"id": "captain-blood", "kind": "book", "title": "Captain Blood", "author": "Rafael Sabatini", "art": "books/captain-blood/cover.jpg", "secs": 38977},
+{"id": "captains-courageous", "kind": "book", "title": "Captains Courageous", "author": "Rudyard Kipling", "art": "books/captains-courageous/cover.jpg", "secs": 18084},
+{"id": "the-castle", "kind": "book", "title": "The Castle", "author": "Franz Kafka", "art": "books/the-castle/cover.jpg", "secs": 35170},
+{"id": "a-christmas-carol", "kind": "book", "title": "A Christmas Carol", "author": "Charles Dickens", "art": "books/a-christmas-carol/cover.jpg", "secs": 9838},
+{"id": "a-confession", "kind": "book", "title": "A Confession", "author": "Leo Tolstoy", "art": "books/a-confession/cover.jpg", "secs": 8892},
+{"id": "a-connecticut-yankee-in-king-arthurs-court", "kind": "book", "title": "A Connecticut Yankee in King Arthur’s Court", "author": "Mark Twain", "art": "books/a-connecticut-yankee-in-king-arthurs-court/cover.jpg", "secs": 40488},
+{"id": "monte-cristo", "kind": "book", "title": "The Count of Monte Cristo", "author": "Alexandre Dumas", "art": "books/monte-cristo/cover.jpg", "secs": 158500},
+{"id": "crime-and-punishment", "kind": "book", "title": "Crime and Punishment", "author": "Fyodor Dostoevsky", "art": "books/crime-and-punishment/cover.jpg", "secs": 70146},
+{"id": "david-copperfield", "kind": "book", "title": "David Copperfield", "author": "Charles Dickens", "art": "books/david-copperfield/cover.jpg", "secs": 122244},
+{"id": "demons", "kind": "book", "title": "Demons", "author": "Fyodor Dostoevsky", "art": "books/demons/cover.jpg", "secs": 87286},
+{"id": "don-quixote", "kind": "book", "title": "Don Quixote", "author": "Miguel de Cervantes Saavedra", "art": "books/don-quixote/cover.jpg", "secs": 145257},
+{"id": "dracula", "kind": "book", "title": "Dracula", "author": "Bram Stoker", "art": "books/dracula/cover.jpg", "secs": 55225},
+{"id": "dubliners", "kind": "book", "title": "Dubliners", "author": "James Joyce", "art": "books/dubliners/cover.jpg", "secs": 23270},
+{"id": "emma", "kind": "book", "title": "Emma", "author": "Jane Austen", "art": "books/emma/cover.jpg", "secs": 54101},
+{"id": "ethan-frome", "kind": "book", "title": "Ethan Frome", "author": "Edith Wharton", "art": "books/ethan-frome/cover.jpg", "secs": 12315},
+{"id": "the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar", "kind": "book", "title": "The Extraordinary Adventures of Arsène Lupin, Gentleman-Burglar", "author": "Maurice Leblanc", "art": "books/the-extraordinary-adventures-of-arsene-lupin-gentleman-burglar/cover.jpg", "secs": 18554},
+{"id": "far-from-the-madding-crowd", "kind": "book", "title": "Far from the Madding Crowd", "author": "Thomas Hardy", "art": "books/far-from-the-madding-crowd/cover.jpg", "secs": 47147},
+{"id": "a-farewell-to-arms", "kind": "book", "title": "A Farewell to Arms", "author": "Ernest Hemingway", "art": "books/a-farewell-to-arms/cover.jpg", "secs": 30520},
+{"id": "the-first-men-in-the-moon", "kind": "book", "title": "The First Men in the Moon", "author": "H. G. Wells", "art": "books/the-first-men-in-the-moon/cover.jpg", "secs": 23477},
+{"id": "five-children-and-it", "kind": "book", "title": "Five Children and It", "author": "E. Nesbit", "art": "books/five-children-and-it/cover.jpg", "secs": 18092},
+{"id": "flatland", "kind": "book", "title": "Flatland", "author": "Edwin A. Abbott", "art": "books/flatland/cover.jpg", "secs": 11468},
+{"id": "frankenstein", "kind": "book", "title": "Frankenstein", "author": "Mary Shelley", "art": "books/frankenstein/cover.jpg", "secs": 26790},
+{"id": "from-the-earth-to-the-moon", "kind": "book", "title": "From the Earth to the Moon", "author": "Jules Verne", "art": "books/from-the-earth-to-the-moon/cover.jpg", "secs": 17449},
+{"id": "great-expectations", "kind": "book", "title": "Great Expectations", "author": "Charles Dickens", "art": "books/great-expectations/cover.jpg", "secs": 63608},
+{"id": "the-great-gatsby", "kind": "book", "title": "The Great Gatsby", "author": "F. Scott Fitzgerald", "art": "books/the-great-gatsby/cover.jpg", "secs": 16580},
+{"id": "gullivers-travels", "kind": "book", "title": "Gulliver’s Travels", "author": "Jonathan Swift", "art": "books/gullivers-travels/cover.jpg", "secs": 35903},
+{"id": "hard-times", "kind": "book", "title": "Hard Times", "author": "Charles Dickens", "art": "books/hard-times/cover.jpg", "secs": 35456},
+{"id": "heidi", "kind": "book", "title": "Heidi", "author": "Johanna Spyri", "art": "books/heidi/cover.jpg", "secs": 17297},
+{"id": "the-hound-of-the-baskervilles", "kind": "book", "title": "The Hound of the Baskervilles", "author": "Arthur Conan Doyle", "art": "books/the-hound-of-the-baskervilles/cover.jpg", "secs": 20387},
+{"id": "the-house-at-pooh-corner", "kind": "book", "title": "The House at Pooh Corner", "author": "A. A. Milne", "art": "books/the-house-at-pooh-corner/cover.jpg", "secs": 8925},
+{"id": "howards-end", "kind": "book", "title": "Howards End", "author": "E. M. Forster", "art": "books/howards-end/cover.jpg", "secs": 37451},
+{"id": "the-idiot", "kind": "book", "title": "The Idiot", "author": "Fyodor Dostoevsky", "art": "books/the-idiot/cover.jpg", "secs": 83313},
+{"id": "the-innocence-of-father-brown", "kind": "book", "title": "The Innocence of Father Brown", "author": "G. K. Chesterton", "art": "books/the-innocence-of-father-brown/cover.jpg", "secs": 27190},
+{"id": "the-invisible-man", "kind": "book", "title": "The Invisible Man", "author": "H. G. Wells", "art": "books/the-invisible-man/cover.jpg", "secs": 16692},
+{"id": "the-island-of-doctor-moreau", "kind": "book", "title": "The Island of Doctor Moreau", "author": "H. G. Wells", "art": "books/the-island-of-doctor-moreau/cover.jpg", "secs": 14965},
+{"id": "jane-eyre", "kind": "book", "title": "Jane Eyre", "author": "Charlotte Brontë", "art": "books/jane-eyre/cover.jpg", "secs": 63865},
+{"id": "jeeves-stories", "kind": "book", "title": "Jeeves Stories", "author": "P. G. Wodehouse", "art": "books/jeeves-stories/cover.jpg", "secs": 58446},
+{"id": "journey-to-the-center-of-the-earth", "kind": "book", "title": "Journey to the Center of the Earth", "author": "Jules Verne", "art": "books/journey-to-the-center-of-the-earth/cover.jpg", "secs": 24905},
+{"id": "the-jungle", "kind": "book", "title": "The Jungle", "author": "Upton Sinclair", "art": "books/the-jungle/cover.jpg", "secs": 51128},
+{"id": "the-jungle-book", "kind": "book", "title": "The Jungle Book", "author": "Rudyard Kipling", "art": "books/the-jungle-book/cover.jpg", "secs": 17452},
+{"id": "just-so-stories", "kind": "book", "title": "Just So Stories", "author": "Rudyard Kipling", "art": "books/just-so-stories/cover.jpg", "secs": 9885},
+{"id": "kidnapped", "kind": "book", "title": "Kidnapped", "author": "Robert Louis Stevenson", "art": "books/kidnapped/cover.jpg", "secs": 27585},
+{"id": "kim", "kind": "book", "title": "Kim", "author": "Rudyard Kipling", "art": "books/kim/cover.jpg", "secs": 35962},
+{"id": "the-king-in-yellow", "kind": "book", "title": "The King in Yellow", "author": "Robert W. Chambers", "art": "books/the-king-in-yellow/cover.jpg", "secs": 24639},
+{"id": "the-king-of-elflands-daughter", "kind": "book", "title": "The King of Elfland’s Daughter", "author": "Lord Dunsany", "art": "books/the-king-of-elflands-daughter/cover.jpg", "secs": 23951},
+{"id": "king-solomons-mines", "kind": "book", "title": "King Solomon’s Mines", "author": "H. Rider Haggard", "art": "books/king-solomons-mines/cover.jpg", "secs": 28049},
+{"id": "last-and-first-men", "kind": "book", "title": "Last and First Men", "author": "Olaf Stapledon", "art": "books/last-and-first-men/cover.jpg", "secs": 39783},
+{"id": "the-last-of-the-mohicans", "kind": "book", "title": "The Last of the Mohicans", "author": "James Fenimore Cooper", "art": "books/the-last-of-the-mohicans/cover.jpg", "secs": 50577},
+{"id": "les-miserables", "kind": "book", "title": "Les Misérables", "author": "Victor Hugo", "art": "books/les-miserables/cover.jpg", "secs": 192771},
+{"id": "the-life-and-adventures-of-robinson-crusoe", "kind": "book", "title": "The Life and Adventures of Robinson Crusoe", "author": "Daniel Defoe", "art": "books/the-life-and-adventures-of-robinson-crusoe/cover.jpg", "secs": 41648},
+{"id": "a-little-princess", "kind": "book", "title": "A Little Princess", "author": "Frances Hodgson Burnett", "art": "books/a-little-princess/cover.jpg", "secs": 23010},
+{"id": "little-women", "kind": "book", "title": "Little Women", "author": "Louisa May Alcott", "art": "books/little-women/cover.jpg", "secs": 64135},
+{"id": "lord-jim", "kind": "book", "title": "Lord Jim", "author": "Joseph Conrad", "art": "books/lord-jim/cover.jpg", "secs": 44377},
+{"id": "the-lost-world", "kind": "book", "title": "The Lost World", "author": "Arthur Conan Doyle", "art": "books/the-lost-world/cover.jpg", "secs": 26078},
+{"id": "madame-bovary", "kind": "book", "title": "Madame Bovary", "author": "Gustave Flaubert", "art": "books/madame-bovary/cover.jpg", "secs": 39809},
+{"id": "main-street", "kind": "book", "title": "Main Street", "author": "Sinclair Lewis", "art": "books/main-street/cover.jpg", "secs": 57259},
+{"id": "the-maltese-falcon", "kind": "book", "title": "The Maltese Falcon", "author": "Dashiell Hammett", "art": "books/the-maltese-falcon/cover.jpg", "secs": 22957},
+{"id": "the-man-in-the-brown-suit", "kind": "book", "title": "The Man in the Brown Suit", "author": "Agatha Christie", "art": "books/the-man-in-the-brown-suit/cover.jpg", "secs": 25899},
+{"id": "the-man-who-was-thursday", "kind": "book", "title": "The Man Who Was Thursday", "author": "G. K. Chesterton", "art": "books/the-man-who-was-thursday/cover.jpg", "secs": 19787},
+{"id": "mansfield-park", "kind": "book", "title": "Mansfield Park", "author": "Jane Austen", "art": "books/mansfield-park/cover.jpg", "secs": 55023},
+{"id": "martin-eden", "kind": "book", "title": "Martin Eden", "author": "Jack London", "art": "books/martin-eden/cover.jpg", "secs": 47845},
+{"id": "the-marvelous-land-of-oz", "kind": "book", "title": "The Marvelous Land of Oz", "author": "L. Frank Baum", "art": "books/the-marvelous-land-of-oz/cover.jpg", "secs": 14288},
+{"id": "the-mayor-of-casterbridge", "kind": "book", "title": "The Mayor of Casterbridge", "author": "Thomas Hardy", "art": "books/the-mayor-of-casterbridge/cover.jpg", "secs": 39730},
+{"id": "meditations", "kind": "book", "title": "Meditations", "author": "Marcus Aurelius", "art": "books/meditations/cover.jpg", "secs": 15648},
+{"id": "the-memoirs-of-sherlock-holmes", "kind": "book", "title": "The Memoirs of Sherlock Holmes", "author": "Arthur Conan Doyle", "art": "books/the-memoirs-of-sherlock-holmes/cover.jpg", "secs": 32872},
+{"id": "middlemarch", "kind": "book", "title": "Middlemarch", "author": "George Eliot", "art": "books/middlemarch/cover.jpg", "secs": 108956},
+{"id": "moby-dick", "kind": "book", "title": "Moby Dick", "author": "Herman Melville", "art": "books/moby-dick/cover.jpg", "secs": 72351},
+{"id": "the-moon-and-sixpence", "kind": "book", "title": "The Moon and Sixpence", "author": "W. Somerset Maugham", "art": "books/the-moon-and-sixpence/cover.jpg", "secs": 25740},
+{"id": "the-moonstone", "kind": "book", "title": "The Moonstone", "author": "Wilkie Collins", "art": "books/the-moonstone/cover.jpg", "secs": 67083},
+{"id": "mrs-dalloway", "kind": "book", "title": "Mrs. Dalloway", "author": "Virginia Woolf", "art": "books/mrs-dalloway/cover.jpg", "secs": 21823},
+{"id": "the-murder-of-roger-ackroyd", "kind": "book", "title": "The Murder of Roger Ackroyd", "author": "Agatha Christie", "art": "books/the-murder-of-roger-ackroyd/cover.jpg", "secs": 23935},
+{"id": "the-murder-on-the-links", "kind": "book", "title": "The Murder on the Links", "author": "Agatha Christie", "art": "books/the-murder-on-the-links/cover.jpg", "secs": 22217},
+{"id": "my-antonia", "kind": "book", "title": "My Ántonia", "author": "Willa Cather", "art": "books/my-antonia/cover.jpg", "secs": 28040},
+{"id": "the-mysterious-affair-at-styles", "kind": "book", "title": "The Mysterious Affair at Styles", "author": "Agatha Christie", "art": "books/the-mysterious-affair-at-styles/cover.jpg", "secs": 19457},
+{"id": "the-mysterious-island", "kind": "book", "title": "The Mysterious Island", "author": "Jules Verne", "art": "books/the-mysterious-island/cover.jpg", "secs": 55563},
+{"id": "the-mystery-of-the-yellow-room", "kind": "book", "title": "The Mystery of the Yellow Room", "author": "Gaston Leroux", "art": "books/the-mystery-of-the-yellow-room/cover.jpg", "secs": 25223},
+{"id": "narrative-of-the-life-of-frederick-douglass", "kind": "book", "title": "Narrative of the Life of Frederick Douglass", "author": "Frederick Douglass", "art": "books/narrative-of-the-life-of-frederick-douglass/cover.jpg", "secs": 13875},
+{"id": "northanger-abbey", "kind": "book", "title": "Northanger Abbey", "author": "Jane Austen", "art": "books/northanger-abbey/cover.jpg", "secs": 26597},
+{"id": "nostromo", "kind": "book", "title": "Nostromo", "author": "Joseph Conrad", "art": "books/nostromo/cover.jpg", "secs": 58650},
+{"id": "notes-from-underground", "kind": "book", "title": "Notes from Underground", "author": "Fyodor Dostoevsky", "art": "books/notes-from-underground/cover.jpg", "secs": 15088},
+{"id": "notre-dame-de-paris", "kind": "book", "title": "Notre-Dame de Paris", "author": "Victor Hugo", "art": "books/notre-dame-de-paris/cover.jpg", "secs": 63087},
+{"id": "o-pioneers", "kind": "book", "title": "O Pioneers!", "author": "Willa Cather", "art": "books/o-pioneers/cover.jpg", "secs": 19156},
+{"id": "of-human-bondage", "kind": "book", "title": "Of Human Bondage", "author": "W. Somerset Maugham", "art": "books/of-human-bondage/cover.jpg", "secs": 89528},
+{"id": "oliver-twist", "kind": "book", "title": "Oliver Twist", "author": "Charles Dickens", "art": "books/oliver-twist/cover.jpg", "secs": 54215},
+{"id": "orthodoxy", "kind": "book", "title": "Orthodoxy", "author": "G. K. Chesterton", "art": "books/orthodoxy/cover.jpg", "secs": 21967},
+{"id": "the-painted-veil", "kind": "book", "title": "The Painted Veil", "author": "W. Somerset Maugham", "art": "books/the-painted-veil/cover.jpg", "secs": 25015},
+{"id": "a-passage-to-india", "kind": "book", "title": "A Passage to India", "author": "E. M. Forster", "art": "books/a-passage-to-india/cover.jpg", "secs": 34600},
+{"id": "personal-memoirs-of-ulysses-s-grant", "kind": "book", "title": "Personal Memoirs of Ulysses S. Grant", "author": "Ulysses S. Grant", "art": "books/personal-memoirs-of-ulysses-s-grant/cover.jpg", "secs": 93543},
+{"id": "persuasion", "kind": "book", "title": "Persuasion", "author": "Jane Austen", "art": "books/persuasion/cover.jpg", "secs": 28720},
+{"id": "peter-and-wendy", "kind": "book", "title": "Peter and Wendy", "author": "J. M. Barrie", "art": "books/peter-and-wendy/cover.jpg", "secs": 16242},
+{"id": "phantastes", "kind": "book", "title": "Phantastes", "author": "George MacDonald", "art": "books/phantastes/cover.jpg", "secs": 23707},
+{"id": "the-phantom-of-the-opera", "kind": "book", "title": "The Phantom of the Opera", "author": "Gaston Leroux", "art": "books/the-phantom-of-the-opera/cover.jpg", "secs": 28279},
+{"id": "the-picture-of-dorian-gray", "kind": "book", "title": "The Picture of Dorian Gray", "author": "Oscar Wilde", "art": "books/the-picture-of-dorian-gray/cover.jpg", "secs": 27198},
+{"id": "the-portrait-of-a-lady", "kind": "book", "title": "The Portrait of a Lady", "author": "Henry James", "art": "books/the-portrait-of-a-lady/cover.jpg", "secs": 79387},
+{"id": "a-portrait-of-the-artist-as-a-young-man", "kind": "book", "title": "A Portrait of the Artist as a Young Man", "author": "James Joyce", "art": "books/a-portrait-of-the-artist-as-a-young-man/cover.jpg", "secs": 29233},
+{"id": "pride-and-prejudice", "kind": "book", "title": "Pride and Prejudice", "author": "Jane Austen", "art": "books/pride-and-prejudice/cover.jpg", "secs": 41945},
+{"id": "the-prince", "kind": "book", "title": "The Prince", "author": "Niccolò Machiavelli", "art": "books/the-prince/cover.jpg", "secs": 11478},
+{"id": "the-prince-and-the-pauper", "kind": "book", "title": "The Prince and the Pauper", "author": "Mark Twain", "art": "books/the-prince-and-the-pauper/cover.jpg", "secs": 23011},
+{"id": "the-princess-and-the-goblin", "kind": "book", "title": "The Princess and the Goblin", "author": "George MacDonald", "art": "books/the-princess-and-the-goblin/cover.jpg", "secs": 17516},
+{"id": "a-princess-of-mars", "kind": "book", "title": "A Princess of Mars", "author": "Edgar Rice Burroughs", "art": "books/a-princess-of-mars/cover.jpg", "secs": 23133},
+{"id": "the-prisoner-of-zenda", "kind": "book", "title": "The Prisoner of Zenda", "author": "Anthony Hope", "art": "books/the-prisoner-of-zenda/cover.jpg", "secs": 18485},
+{"id": "the-railway-children", "kind": "book", "title": "The Railway Children", "author": "E. Nesbit", "art": "books/the-railway-children/cover.jpg", "secs": 20423},
+{"id": "the-red-badge-of-courage", "kind": "book", "title": "The Red Badge of Courage", "author": "Stephen Crane", "art": "books/the-red-badge-of-courage/cover.jpg", "secs": 15865},
+{"id": "red-harvest", "kind": "book", "title": "Red Harvest", "author": "Dashiell Hammett", "art": "books/red-harvest/cover.jpg", "secs": 20925},
+{"id": "the-return-of-sherlock-holmes", "kind": "book", "title": "The Return of Sherlock Holmes", "author": "Arthur Conan Doyle", "art": "books/the-return-of-sherlock-holmes/cover.jpg", "secs": 38647},
+{"id": "the-riddle-of-the-sands", "kind": "book", "title": "The Riddle of the Sands", "author": "Erskine Childers", "art": "books/the-riddle-of-the-sands/cover.jpg", "secs": 37309},
+{"id": "riders-of-the-purple-sage", "kind": "book", "title": "Riders of the Purple Sage", "author": "Zane Grey", "art": "books/riders-of-the-purple-sage/cover.jpg", "secs": 35748},
+{"id": "right-ho-jeeves", "kind": "book", "title": "Right Ho, Jeeves", "author": "P. G. Wodehouse", "art": "books/right-ho-jeeves/cover.jpg", "secs": 25456},
+{"id": "a-room-with-a-view", "kind": "book", "title": "A Room With a View", "author": "E. M. Forster", "art": "books/a-room-with-a-view/cover.jpg", "secs": 22898},
+{"id": "roughing-it", "kind": "book", "title": "Roughing It", "author": "Mark Twain", "art": "books/roughing-it/cover.jpg", "secs": 56010},
+{"id": "scaramouche", "kind": "book", "title": "Scaramouche", "author": "Rafael Sabatini", "art": "books/scaramouche/cover.jpg", "secs": 44590},
+{"id": "the-scarlet-letter", "kind": "book", "title": "The Scarlet Letter", "author": "Nathaniel Hawthorne", "art": "books/the-scarlet-letter/cover.jpg", "secs": 28670},
+{"id": "the-scarlet-pimpernel", "kind": "book", "title": "The Scarlet Pimpernel", "author": "Baroness Orczy", "art": "books/the-scarlet-pimpernel/cover.jpg", "secs": 28983},
+{"id": "the-sea-wolf", "kind": "book", "title": "The Sea-Wolf", "author": "Jack London", "art": "books/the-sea-wolf/cover.jpg", "secs": 36499},
+{"id": "the-secret-adversary", "kind": "book", "title": "The Secret Adversary", "author": "Agatha Christie", "art": "books/the-secret-adversary/cover.jpg", "secs": 25889},
+{"id": "the-secret-agent", "kind": "book", "title": "The Secret Agent", "author": "Joseph Conrad", "art": "books/the-secret-agent/cover.jpg", "secs": 31966},
+{"id": "the-secret-garden", "kind": "book", "title": "The Secret Garden", "author": "Frances Hodgson Burnett", "art": "books/the-secret-garden/cover.jpg", "secs": 27757},
+{"id": "sense-and-sensibility", "kind": "book", "title": "Sense and Sensibility", "author": "Jane Austen", "art": "books/sense-and-sensibility/cover.jpg", "secs": 40927},
+{"id": "she", "kind": "book", "title": "She", "author": "H. Rider Haggard", "art": "books/she/cover.jpg", "secs": 37624},
+{"id": "tolstoy-short-fiction", "kind": "book", "title": "Short Fiction", "author": "Leo Tolstoy", "art": "books/tolstoy-short-fiction/cover.jpg", "secs": 224591},
+{"id": "siddhartha", "kind": "book", "title": "Siddhartha", "author": "Hermann Hesse", "art": "books/siddhartha/cover.jpg", "secs": 13495},
+{"id": "the-sign-of-the-four", "kind": "book", "title": "The Sign of the Four", "author": "Arthur Conan Doyle", "art": "books/the-sign-of-the-four/cover.jpg", "secs": 14827},
+{"id": "silas-marner", "kind": "book", "title": "Silas Marner", "author": "George Eliot", "art": "books/silas-marner/cover.jpg", "secs": 24440},
+{"id": "the-sketchbook-of-geoffrey-crayon-gent", "kind": "book", "title": "The Sketchbook of Geoffrey Crayon, Gent.", "author": "Washington Irving", "art": "books/the-sketchbook-of-geoffrey-crayon-gent/cover.jpg", "secs": 43002},
+{"id": "south", "kind": "book", "title": "South!", "author": "Ernest Shackleton", "art": "books/south/cover.jpg", "secs": 50618},
+{"id": "the-strange-case-of-dr-jekyll-and-mr-hyde", "kind": "book", "title": "The Strange Case of Dr. Jekyll and Mr. Hyde", "author": "Robert Louis Stevenson", "art": "books/the-strange-case-of-dr-jekyll-and-mr-hyde/cover.jpg", "secs": 8827},
+{"id": "a-study-in-scarlet", "kind": "book", "title": "A Study in Scarlet", "author": "Arthur Conan Doyle", "art": "books/a-study-in-scarlet/cover.jpg", "secs": 14932},
+{"id": "the-sun-also-rises", "kind": "book", "title": "The Sun Also Rises", "author": "Ernest Hemingway", "art": "books/the-sun-also-rises/cover.jpg", "secs": 23324},
+{"id": "a-tale-of-two-cities", "kind": "book", "title": "A Tale of Two Cities", "author": "Charles Dickens", "art": "books/a-tale-of-two-cities/cover.jpg", "secs": 46808},
+{"id": "tarzan-of-the-apes", "kind": "book", "title": "Tarzan of the Apes", "author": "Edgar Rice Burroughs", "art": "books/tarzan-of-the-apes/cover.jpg", "secs": 29530},
+{"id": "the-tenant-of-wildfell-hall", "kind": "book", "title": "The Tenant of Wildfell Hall", "author": "Anne Brontë", "art": "books/the-tenant-of-wildfell-hall/cover.jpg", "secs": 57074},
+{"id": "tess-of-the-durbervilles", "kind": "book", "title": "Tess of the d’Urbervilles", "author": "Thomas Hardy", "art": "books/tess-of-the-durbervilles/cover.jpg", "secs": 51254},
+{"id": "the-thirty-nine-steps", "kind": "book", "title": "The Thirty-Nine Steps", "author": "John Buchan", "art": "books/the-thirty-nine-steps/cover.jpg", "secs": 14060},
+{"id": "this-side-of-paradise", "kind": "book", "title": "This Side of Paradise", "author": "F. Scott Fitzgerald", "art": "books/this-side-of-paradise/cover.jpg", "secs": 27845},
+{"id": "three-men-in-a-boat", "kind": "book", "title": "Three Men in a Boat", "author": "Jerome K. Jerome", "art": "books/three-men-in-a-boat/cover.jpg", "secs": 22911},
+{"id": "the-three-musketeers", "kind": "book", "title": "The Three Musketeers", "author": "Alexandre Dumas", "art": "books/the-three-musketeers/cover.jpg", "secs": 78983},
+{"id": "through-the-looking-glass", "kind": "book", "title": "Through the Looking-Glass", "author": "Lewis Carroll", "art": "books/through-the-looking-glass/cover.jpg", "secs": 10090},
+{"id": "the-time-machine", "kind": "book", "title": "The Time Machine", "author": "H. G. Wells", "art": "books/the-time-machine/cover.jpg", "secs": 11131},
+{"id": "to-the-lighthouse", "kind": "book", "title": "To the Lighthouse", "author": "Virginia Woolf", "art": "books/to-the-lighthouse/cover.jpg", "secs": 23927},
+{"id": "treasure-island", "kind": "book", "title": "Treasure Island", "author": "Robert Louis Stevenson", "art": "books/treasure-island/cover.jpg", "secs": 23397},
+{"id": "triplanetary", "kind": "book", "title": "Triplanetary", "author": "E. E. Smith", "art": "books/triplanetary/cover.jpg", "secs": 31212},
+{"id": "the-turn-of-the-screw", "kind": "book", "title": "The Turn of the Screw", "author": "Henry James", "art": "books/the-turn-of-the-screw/cover.jpg", "secs": 14571},
+{"id": "twenty-years-after", "kind": "book", "title": "Twenty Years After", "author": "Alexandre Dumas", "art": "books/twenty-years-after/cover.jpg", "secs": 83202},
+{"id": "up-from-slavery", "kind": "book", "title": "Up from Slavery", "author": "Booker T. Washington", "art": "books/up-from-slavery/cover.jpg", "secs": 26399},
+{"id": "the-valley-of-fear", "kind": "book", "title": "The Valley of Fear", "author": "Arthur Conan Doyle", "art": "books/the-valley-of-fear/cover.jpg", "secs": 19840},
+{"id": "vanity-fair", "kind": "book", "title": "Vanity Fair", "author": "William Makepeace Thackeray", "art": "books/vanity-fair/cover.jpg", "secs": 104119},
+{"id": "villette", "kind": "book", "title": "Villette", "author": "Charlotte Brontë", "art": "books/villette/cover.jpg", "secs": 66358},
+{"id": "the-virginian", "kind": "book", "title": "The Virginian", "author": "Owen Wister", "art": "books/the-virginian/cover.jpg", "secs": 44574},
+{"id": "a-voyage-to-arcturus", "kind": "book", "title": "A Voyage to Arcturus", "author": "David Lindsay", "art": "books/a-voyage-to-arcturus/cover.jpg", "secs": 31902},
+{"id": "walden", "kind": "book", "title": "Walden", "author": "Henry David Thoreau", "art": "books/walden/cover.jpg", "secs": 36680},
+{"id": "war-and-peace", "kind": "book", "title": "War and Peace", "author": "Leo Tolstoy", "art": "books/war-and-peace/cover.jpg", "secs": 193591},
+{"id": "the-war-of-the-worlds", "kind": "book", "title": "The War of the Worlds", "author": "H. G. Wells", "art": "books/the-war-of-the-worlds/cover.jpg", "secs": 20648},
+{"id": "we", "kind": "book", "title": "We", "author": "Yevgeny Zamyatin", "art": "books/we/cover.jpg", "secs": 21850},
+{"id": "the-well-at-the-worlds-end", "kind": "book", "title": "The Well at the World’s End", "author": "William Morris", "art": "books/the-well-at-the-worlds-end/cover.jpg", "secs": 77358},
+{"id": "white-fang", "kind": "book", "title": "White Fang", "author": "Jack London", "art": "books/white-fang/cover.jpg", "secs": 24817},
+{"id": "whose-body", "kind": "book", "title": "Whose Body?", "author": "Dorothy L. Sayers", "art": "books/whose-body/cover.jpg", "secs": 20110},
+{"id": "the-wind-in-the-willows", "kind": "book", "title": "The Wind in the Willows", "author": "Kenneth Grahame", "art": "books/the-wind-in-the-willows/cover.jpg", "secs": 20113},
+{"id": "winnie-the-pooh", "kind": "book", "title": "Winnie-the-Pooh", "author": "A. A. Milne", "art": "books/winnie-the-pooh/cover.jpg", "secs": 7759},
+{"id": "the-woman-in-white", "kind": "book", "title": "The Woman in White", "author": "Wilkie Collins", "art": "books/the-woman-in-white/cover.jpg", "secs": 84525},
+{"id": "the-wonderful-wizard-of-oz", "kind": "book", "title": "The Wonderful Wizard of Oz", "author": "L. Frank Baum", "art": "books/the-wonderful-wizard-of-oz/cover.jpg", "secs": 13606},
+{"id": "the-worm-ouroboros", "kind": "book", "title": "The Worm Ouroboros", "author": "E. R. Eddison", "art": "books/the-worm-ouroboros/cover.jpg", "secs": 58412},
+{"id": "wuthering-heights", "kind": "book", "title": "Wuthering Heights", "author": "Emily Brontë", "art": "books/wuthering-heights/cover.jpg", "secs": 39946}
+]}

@@ -265,17 +265,32 @@ fn shelves_paint_and_can_be_added_from() {
             "All our games' music",
             "Great Friends Games",
         );
-        h.state.fetched(asked[0].0, Fetched::Text(book));
+        let many: Vec<String> = ["Alice", "Bleak House", "Candide", "Dracula", "Emma"]
+            .iter()
+            .map(|t| format!(r#",{{"id":"{t}","kind":"book","title":"{t}","author":"A. Writer","secs":30000}}"#))
+            .collect();
+        let books = book.replacen("}]}", &format!("}}]}}{}", many.concat()), 1);
+        h.state.fetched(asked[0].0, Fetched::Text(books));
         h.state.fetched(asked[1].0, Fetched::Text(music));
         h.state.open_tab(Screen::Add);
         h.check("shelves");
-        h.tap(size.width / 2.0, 290.0);
-        assert_eq!(h.state.library().shows[0].kind, Kind::Book);
+        h.state.follow(h.state.books_to_read().remove(0).show);
         h.check("read-aloud");
         h.state.follow(h.state.game_music().remove(0));
         h.check("album");
         h.state.open_tab(Screen::Library);
         h.check("library-music");
+        h.state.open_tab(Screen::Add);
+        h.frame();
+        // Found by name, apart from what people recorded.
+        h.state.find("monte cristo");
+        h.frame();
+        let asked = h.platform.fetches.take();
+        let books = asked.iter().find(|(_, url)| url.contains("archive.org"));
+        h.state.fetched(books.unwrap().0, Fetched::Text(r#"{"response":{"docs":[{"identifier":"a","title":"The Count of Monte Cristo","creator":"Alexandre Dumas","runtime":"54:16:11","description":"LibriVox recording. Read by David Clarke. Le Comte"}]}}"#.into()));
+        h.frame();
+        h.tap(size.width / 2.0 + 60.0, 230.0);
+        h.check("books-both");
     }
 }
 

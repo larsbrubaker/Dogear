@@ -26,11 +26,12 @@ Audible and Libby books are copy-protected, so no other player can play them.
 
 ## Books read to you
 
-Dog Ear reads *The Count of Monte Cristo* aloud, on your own device, in any of six voices.
+Dog Ear reads classic books aloud, on your own device, in any of six voices: search for one by title
+or author, or look through them on **Add**.
 [Phonon](https://huggingface.co/gradium/phonon-31m-en) makes the sound in the browser, on the
 graphics chip where it can. It gets the voice once (65 MB), then makes the chapter you are on and
 the next two and keeps those until you are past them, about 60 MB each. Nothing you hear is sent
-anywhere. The text is from [Standard Ebooks](https://standardebooks.org).
+anywhere. The texts are from [Standard Ebooks](https://standardebooks.org).
 
 On Great Friends Games it also has the music from the games there.
 
@@ -61,5 +62,5 @@ cd web && bun install && bun run dev    # http://localhost:5173, and your networ
 ```
 
 MIT licensed. The voices are Gradium's Phonon, under Apache 2.0; `web/scripts/get-voice.ts` downloads
-them when the page is built. `scripts/make_book.py` makes a book's text files from a Standard Ebooks
-checkout. The text face is [Inter](https://rsms.me/inter/), under the SIL Open Font License.
+them when the page is built, and `web/scripts/get-books.ts` the books, which `scripts/make_books.py`
+makes from Standard Ebooks' repositories. The text face is [Inter](https://rsms.me/inter/), under the SIL Open Font License.

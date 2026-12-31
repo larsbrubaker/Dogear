@@ -6,6 +6,7 @@ use agg_gui::animation::request_draw;
 
 use super::adding::Want;
 use super::AppState;
+use crate::directory::{hours, Found};
 use crate::model::{EpisodeRef, Kind, Show};
 use crate::platform::Fetched;
 use crate::shelf::{self, voice_of};
@@ -20,7 +21,7 @@ enum Readying {
 
 #[derive(Default)]
 pub(super) struct Shelves {
-    books: RefCell<Vec<Show>>,
+    books: RefCell<Vec<Found>>,
     music: RefCell<Vec<Show>>,
     /// What is being waited for before there is sound.
     readying: Cell<Option<Readying>>,
@@ -46,15 +47,15 @@ impl AppState {
     }
 
     /// Free books this device can read aloud.
-    pub fn books_to_read(&self) -> Vec<Show> {
+    pub fn books_to_read(&self) -> Vec<Found> {
         self.0.shelves.books.borrow().clone()
     }
     /// Those with all of `words` in the title or the author's name.
-    pub fn books_to_read_named(&self, words: &str) -> Vec<Show> {
+    pub fn books_to_read_named(&self, words: &str) -> Vec<Found> {
         let mut books = self.books_to_read();
-        books.retain(|book| {
+        let words = words.to_lowercase();
+        books.retain(|Found { show: book, .. }| {
             let name = format!("{} {}", book.title, book.author).to_lowercase();
-            let words = words.to_lowercase();
             words.split_whitespace().all(|word| name.contains(word))
         });
         books
@@ -66,6 +67,17 @@ impl AppState {
 
     pub(super) fn shelf_arrived(&self, list: &'static str, answer: &Fetched) {
         let Fetched::Text(text) = answer else { return };
+        if list == shelf::BOOKS {
+            if let Some(books) = shelf::books(text) {
+                let found = |(show, secs): (Show, f64)| Found {
+                    about: format!("{} aloud \u{b7} {}", hours(secs), show.author),
+                    show,
+                };
+                let books = books.into_iter().map(found).collect();
+                self.0.shelves.books.replace(books);
+            }
+            return;
+        }
         let now = self.now_ms();
         let Some(shows) = shelf::shows(text, list, now) else {
             return;
@@ -76,11 +88,7 @@ impl AppState {
                 self.take_episodes(&show.id, show.episodes.clone(), now);
             }
         }
-        let shelf = match list {
-            shelf::MUSIC => &self.0.shelves.music,
-            _ => &self.0.shelves.books,
-        };
-        shelf.replace(shows);
+        self.0.shelves.music.replace(shows);
     }
 
     /// Have `voice` read the book from here on. Places move with the length of its chapters.

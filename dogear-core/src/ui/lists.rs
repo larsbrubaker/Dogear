@@ -24,7 +24,7 @@ use crate::shelf::{voice_of, VOICES};
 use crate::state::{Art, Keeping, Screen, Search, SearchList};
 use crate::theme;
 
-/// Episodes a show's page starts with, and how many more a tap brings.
+/// Episodes a show's page starts with, and how many more of a list a tap brings.
 const PAGE: usize = 40;
 
 /// How many of each kind a search first shows.
@@ -448,37 +448,59 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
     if search != Search::default() {
         column = found(ui, &search, column);
     } else {
-        for (name, shows) in [
-            ("Books this device reads to you", state.books_to_read()),
-            ("Music from our games", state.game_music()),
-        ] {
-            if !shows.is_empty() {
-                column = column.add(heading(fonts, name));
-            }
-            for show in &shows {
-                column = column.add(shelf_card(ui, show));
-            }
+        let (books, music) = (state.books_to_read(), state.game_music());
+        if !books.is_empty() {
+            let about = format!(
+                "{} classic books, in a voice you pick. Search by title or author, or look \
+                 through them.",
+                books.len()
+            );
+            column = column
+                .add(heading(fonts, READ_TO_YOU))
+                .add(note(fonts, &about));
+            column = some(ui, "to read".into(), &books, 4, column);
+        }
+        if !music.is_empty() {
+            column = column.add(heading(fonts, "Music from our games"));
+        }
+        for album in &music {
+            column = column.add(album_card(ui, album));
         }
     }
     ui.page("add", width, column)
 }
 
-/// Something from a shelf, to add and open.
-fn shelf_card(ui: &Ui, show: &Show) -> Box<dyn Widget> {
-    let state = &ui.state;
+/// Heads the books that are text, which this device makes the sound of.
+const READ_TO_YOU: &str = "Read to you by this device";
+
+/// A game's music, to add and open.
+fn album_card(ui: &Ui, show: &Show) -> Box<dyn Widget> {
     let secs: f64 = show.episodes.iter().map(|e| e.secs).sum();
-    let about = match show.kind {
-        Kind::Album => format!("{} tracks \u{b7} {}", show.episodes.len(), length(secs)),
-        _ => format!(
-            "{} \u{b7} read aloud by this device \u{b7} {}",
-            length(secs),
-            show.author
-        ),
-    };
+    let about = format!("{} tracks \u{b7} {}", show.episodes.len(), length(secs));
+    let show = show.clone();
+    found_card(ui, &Found { show, about })
+}
+
+/// Something found, to add and open.
+fn found_card(ui: &Ui, Found { show, about }: &Found) -> Box<dyn Widget> {
+    let state = &ui.state;
     let followed = state.library().show(&show.id).is_some();
     let icon = if followed { fa::CHECK } else { fa::PLUS };
     let (s, picked) = (state.clone(), show.clone());
-    show_card(ui, show, about, icon, move || s.follow(picked.clone()))
+    let open = move || s.follow(picked.clone());
+    show_card(ui, show, about.clone(), icon, open)
+}
+
+/// The first `few` of `shows`, or all once asked for. `key` names the list.
+fn some(ui: &Ui, key: String, shows: &[Found], few: usize, mut column: FlexColumn) -> FlexColumn {
+    let shown = ui.shown.borrow().get(&key).copied().unwrap_or(few);
+    for found in shows.iter().take(shown) {
+        column = column.add(found_card(ui, found));
+    }
+    if shows.len() > shown {
+        column = column.add(more(ui, key, shown + PAGE));
+    }
+    column
 }
 
 /// Who reads the book, and what that takes.
@@ -539,10 +561,20 @@ fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
     }
     column = column.add(Box::new(tabs));
     let list = if books {
-        for show in &read {
-            column = column.add(shelf_card(ui, show));
+        if !read.is_empty() {
+            column = column.add(heading(fonts, READ_TO_YOU));
         }
-        column = column.add(note(fonts, "Free recordings by LibriVox's volunteers."));
+        column = some(
+            ui,
+            format!("to read {}", search.words),
+            &read,
+            FOUND,
+            column,
+        );
+        column = column.add(heading(fonts, "Recorded by people")).add(note(
+            fonts,
+            "Audiobooks read by LibriVox's volunteers, free to hear.",
+        ));
         &search.books
     } else {
         &search.podcasts
@@ -555,18 +587,7 @@ fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
         }
         SearchList::Found(shows) => {
             let key = format!("{books} {}", search.words);
-            let shown = ui.shown.borrow().get(&key).copied().unwrap_or(FOUND);
-            for Found { show, about } in shows.iter().take(shown) {
-                let followed = state.library().show(&show.id).is_some();
-                let icon = if followed { fa::CHECK } else { fa::PLUS };
-                let (s, picked) = (state.clone(), show.clone());
-                let open = move || s.follow(picked.clone());
-                column = column.add(show_card(ui, show, about.clone(), icon, open));
-            }
-            if shows.len() > shown {
-                column = column.add(more(ui, key, shows.len()));
-            }
-            column
+            some(ui, key, shows, FOUND, column)
         }
         SearchList::Empty => column,
     }

@@ -119,6 +119,17 @@ fn a_shelf_is_searched_by_title_and_author() {
     let asked = platform.fetches.take();
     let (request, _) = asked.iter().find(|(_, url)| url == BOOKS).unwrap();
     state.fetched(*request, Fetched::Text(shelf("book", "read:it/")));
-    assert_eq!(state.books_to_read_named("IT")[0].kind, Kind::Book);
+    let found = state.books_to_read_named("IT").remove(0);
+    assert_eq!(found.show.kind, Kind::Book);
+    // The list has no chapters; the book's own is read once it is followed.
+    state.follow(Show {
+        episodes: Vec::new(),
+        ..found.show
+    });
+    let (request, url) = platform.fetches.take().pop().unwrap();
+    assert_eq!(url, "books/it/chapters.json");
+    state.fetched(request, Fetched::Text(shelf("book", "read:it/")));
+    assert_eq!(state.library().show(&book().id).unwrap().episodes.len(), 4);
+
     assert!(state.books_to_read_named("it dune").is_empty());
 }

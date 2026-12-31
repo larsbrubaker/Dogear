@@ -1,12 +1,14 @@
 //! Shelves: lists of things to play kept as a file beside the page, not found by a search.
 //!
-//! - [`BOOKS`] comes with the app: free books this device reads aloud itself.
+//! - [`BOOKS`] comes with the app: free books this device reads aloud itself. They are many, so
+//!   it has no chapters: `books/<book>/chapters.json` has one book's, and is read once it is followed.
 //! - [`MUSIC`] is Great Friends Games': the music of its games, one album for each. It is asked
 //!   for only once that site is known to be there.
 //!
-//! Both are `{ "shows": [{ "id", "kind", "title", "author", "art", "episodes": [...] }] }`, with
-//! an [`Episode`]'s fields for each part. A chapter to be read aloud has `read:<book>/<chapter>`
-//! as its media; the page has its text at `books/<book>/<chapter>.txt` and makes the sound.
+//! Each is `{ "shows": [{ "id", "kind", "title", "author", "art", "secs", "episodes": [...] }] }`,
+//! with an [`Episode`]'s fields for each part. A chapter to be read aloud has
+//! `read:<book>/<chapter>` as its media; the page has the book's text at `books/<book>/text.txt` and
+//! makes the sound. `scripts/make_books.py` writes them all.
 
 use serde::Deserialize;
 
@@ -58,6 +60,14 @@ pub fn with_voice(media: &str, voice: &str) -> String {
     }
 }
 
+/// Where the parts of the show `id` on `list` are.
+pub fn parts_url(list: &str, id: &str) -> String {
+    match list {
+        BOOKS => format!("books/{id}/chapters.json"),
+        _ => list.into(),
+    }
+}
+
 impl Show {
     /// The book's id, if this device reads it aloud.
     pub fn read_aloud(&self) -> Option<&str> {
@@ -82,10 +92,21 @@ struct Listed {
     author: String,
     #[serde(default)]
     art: String,
+    /// How long all of it takes, where its parts aren't listed.
+    #[serde(default)]
+    secs: f64,
+    #[serde(default)]
     episodes: Vec<Episode>,
 }
 
-/// The shows of `text`, the file at `list`.
+/// The books of `text`, the file at [`BOOKS`], and how long each takes to read aloud.
+pub fn books(text: &str) -> Option<Vec<(Show, f64)>> {
+    let read: List = serde_json::from_str(text).ok()?;
+    let secs: Vec<f64> = read.shows.iter().map(|s| s.secs).collect();
+    Some(shows(text, BOOKS, 0)?.into_iter().zip(secs).collect())
+}
+
+/// The shows of `text`, the file at `list` or at one of its [`parts_url`]s.
 pub fn shows(text: &str, list: &str, now_ms: i64) -> Option<Vec<Show>> {
     let read: List = serde_json::from_str(text).ok()?;
     let show = |s: Listed| Show {
@@ -111,27 +132,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_books_that_come_with_the_app_can_be_read() {
+    fn the_books_that_come_with_the_app_are_listed() {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/");
         let list = std::fs::read_to_string(format!("{folder}{BOOKS}")).unwrap();
-        let books = shows(&list, BOOKS, 1).unwrap();
-        assert!(!books.is_empty());
-        for book in books {
+        let books = books(&list).unwrap();
+        assert!(books.len() > 100);
+        for (book, secs) in &books {
+            let id = book.read_aloud().unwrap();
             assert_eq!(book.kind, Kind::Book);
-            assert!(std::path::Path::new(&format!("{folder}{}", book.art)).exists());
-            for chapter in &book.episodes {
-                let place = chapter.media.strip_prefix("read:").unwrap();
-                let text = std::fs::read_to_string(format!("{folder}books/{place}.txt")).unwrap();
-                assert!(text.starts_with("Chapter "), "{place}");
-                // The voice reads these wrong, so they are put into words when a book is made.
-                let wrong = ["M. ", "Mme.", "Mlle.", "Messrs.", "XVIII"];
-                assert!(
-                    !wrong.iter().any(|w| text.contains(&format!(" {w}"))),
-                    "{place}"
-                );
-                assert!(chapter.secs > 60.0);
-            }
+            assert_eq!(book.art, format!("books/{id}/cover.jpg"));
+            assert!(!book.title.is_empty() && !book.author.is_empty() && *secs > 600.0);
         }
+        // People's places are kept under this one's name.
+        assert!(books
+            .iter()
+            .any(|(b, _)| b.id == "shelf:books/books.json#monte-cristo"));
     }
 
     #[test]

@@ -233,7 +233,9 @@ impl AppState {
                     &directory::book_chapters_url(&book),
                 );
             }
-            Some(Source::Shelf { list, .. }) => self.ask(Want::Listing(id.into()), &list),
+            Some(Source::Shelf { list, id: shelved }) => {
+                self.ask(Want::Listing(id.into()), &shelf::parts_url(&list, &shelved));
+            }
             Some(Source::Feed) => self.ask(Want::Feed(id.into()), id),
             Some(Source::Fixed) | None => {}
         }
