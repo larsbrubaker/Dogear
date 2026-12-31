@@ -256,7 +256,8 @@ export function dg_watch_site() {
   window.addEventListener('gfg:ready', () => { siteThere = true; app.site_ready(); });
   window.addEventListener('gfg:dogear-reply', (e) => {
     siteThere = true;
-    app.site_replied(Number(e.detail?.status) || 0, String(e.detail?.body ?? ''));
+    const { request, status, body } = e.detail ?? {};
+    app.site_replied(String(request ?? ''), Number(status) || 0, String(body ?? ''));
   });
 }
 

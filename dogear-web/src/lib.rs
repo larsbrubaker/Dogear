@@ -102,8 +102,8 @@ impl Calls {
     pub fn site_ready(&self) {
         self.state.site_ready();
     }
-    pub fn site_replied(&self, status: u16, body: &str) {
-        self.state.site_replied(status, body);
+    pub fn site_replied(&self, request: &str, status: u16, body: &str) {
+        self.state.site_replied(request, status, body);
     }
     pub fn fetched(&self, ticket: f64, kind: &str, text: String) {
         let answer = match kind {

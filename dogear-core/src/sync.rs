@@ -17,7 +17,7 @@
 //! forgotten by the code that makes it. A change is confirmed by the account's answer holding
 //! it, never by having been sent: a lost request, a lost answer or a repeat all come out right.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,9 +28,10 @@ use crate::model::{Episode, EpisodeRef, Kind, Library, Progress, Show, Source};
 const MAX_SENT: usize = 100;
 /// Most bytes of entries sent at once: a page being closed can only send 64 KB.
 const MAX_SENT_BYTES: usize = 48 * 1024;
-/// The site takes no longer key or value.
+/// The site takes no longer key or value; the queue, one value, may be longer than the others.
 const MAX_KEY: usize = 4096;
 const MAX_VALUE: usize = 8 * 1024;
+const MAX_QUEUE: usize = 40 * 1024;
 const QUEUE: &str = "queue";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -77,6 +78,9 @@ pub struct Ledger {
     pending: BTreeMap<String, Mark>,
     /// Episodes that arrived before their show.
     carried: HashMap<String, Episode>,
+    /// What this person had here before signing in, until all of the account's has arrived.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arriving: Option<Box<Library>>,
 }
 
 /// What an answer changed here.
@@ -193,7 +197,11 @@ impl Library {
             }
         }
         let queue = self.shared_queue();
-        if !queue.is_empty() || self.ledger.known.contains_key(QUEUE) {
+        let ledger = &self.ledger;
+        if !queue.is_empty()
+            || ledger.known.contains_key(QUEUE)
+            || ledger.pending.contains_key(QUEUE)
+        {
             marks.insert(QUEUE.into(), queue_mark(&queue));
         }
         marks.retain(|key, _| key.len() <= MAX_KEY);
@@ -210,27 +218,25 @@ impl Library {
 
     /// Note what has changed since the account last answered, as having changed at `now_ms`
     /// unless it was noted before.
+    ///
+    /// Once noted, a key is waiting until an answer confirms it, even if it is changed back: the
+    /// first change may have reached the account already, and would otherwise come back from it.
     pub fn note_changes(&mut self, now_ms: i64) {
         let marks = self.marks();
-        let ledger = &mut self.ledger;
-        let known = &ledger.known;
-        // Changed back again: nothing to say.
-        ledger.pending.retain(|key, _| {
-            marks.get(key).copied() != known.get(key).and_then(|known| known.value)
-        });
-        let gone = known.keys().filter(|key| !marks.contains_key(*key));
-        let gone = gone.map(|key| (key, None));
-        for (key, value) in marks.iter().map(|(key, v)| (key, Some(*v))).chain(gone) {
-            let known = known.get(key);
-            if known.and_then(|known| known.value) == value {
-                continue;
-            }
-            if ledger.pending.get(key).is_some_and(|p| p.value == value) {
+        let Ledger { known, pending, .. } = &mut self.ledger;
+        let gone = known.keys().chain(pending.keys());
+        let gone = gone.filter(|key| !marks.contains_key(*key));
+        let gone: BTreeSet<String> = gone.cloned().collect();
+        let gone = gone.into_iter().map(|key| (key, None));
+        let held = marks.into_iter().map(|(key, value)| (key, Some(value)));
+        for (key, value) in held.chain(gone) {
+            let last = pending.get(&key).or(known.get(&key));
+            if last.is_some_and(|last| last.value == value) {
                 continue;
             }
             // Later than what it replaces, whatever this device's clock says.
-            let at = now_ms.max(known.map_or(0, |known| known.at) + 1);
-            ledger.pending.insert(key.clone(), Mark { at, value });
+            let at = now_ms.max(last.map_or(0, |last| last.at) + 1);
+            pending.insert(key, Mark { at, value });
         }
     }
 
@@ -269,6 +275,12 @@ impl Library {
         Some(json!(value))
     }
 
+    /// Whether the queue has grown too long for the account, which then keeps an earlier one.
+    pub fn queue_too_long(&self) -> bool {
+        // None this short can be.
+        self.queue.len() > 8 && json!(self.shared_queue()).to_string().len() > MAX_QUEUE
+    }
+
     /// The next changes to send: shows first, because the places in them need them.
     pub fn changes_to_send(&self) -> Vec<Entry> {
         let mut keys: Vec<(&String, &Mark)> = self.ledger.pending.iter().collect();
@@ -280,7 +292,7 @@ impl Library {
                 None => Value::Null,
             };
             let size = value.to_string().len();
-            if size > MAX_VALUE {
+            if size > if key == QUEUE { MAX_QUEUE } else { MAX_VALUE } {
                 continue;
             }
             bytes += size + key.len() + 64;
@@ -301,9 +313,9 @@ impl Library {
     pub fn take(&mut self, reply: &Reply) -> Taken {
         let mut taken = Taken::default();
         if reply.rev < self.ledger.rev {
-            // The account went back in time (its database was restored, or this answer is an old
-            // one), so it may lack things it once had. They are sent again as old as they are,
-            // so that nothing newer gives way to them.
+            // The account went back in time (its database was restored), and this answer holds it
+            // from the start. What it lacks is sent again as old as it is, so that nothing newer
+            // gives way to it.
             taken.lost = true;
             for (key, mark) in std::mem::take(&mut self.ledger.known) {
                 self.ledger.pending.entry(key).or_insert(mark);
@@ -389,9 +401,33 @@ impl Library {
         }
     }
 
-    /// Move in what was listened to in this browser before signing in. The account's own shows
-    /// stay as they are, and the later of two places is kept.
-    pub fn absorb(&mut self, guest: Library) {
+    /// Whether an answer removes this show.
+    pub fn is_removed_by(reply: &Reply, show: &str) -> bool {
+        let mut entries = reply.entries.iter();
+        entries.any(|e| e.value.is_null() && e.key.strip_prefix("show:") == Some(show))
+    }
+
+    /// Keep a guest's library with this account's, to be moved in by [`Library::settle_in`]. It
+    /// is this person's from now on, whoever signs in here next.
+    pub fn claim(&mut self, guest: Library) {
+        if guest.is_empty() {
+            return;
+        }
+        match &mut self.ledger.arriving {
+            Some(waiting) => waiting.absorb(guest),
+            None => self.ledger.arriving = Some(Box::new(guest)),
+        }
+    }
+
+    /// Move in what [`Library::claim`] kept, once all of the account's has arrived. Returns
+    /// whether there was any.
+    pub fn settle_in(&mut self) -> bool {
+        let guest = self.ledger.arriving.take();
+        guest.map(|guest| self.absorb(*guest)).is_some()
+    }
+
+    /// The account's own shows stay as they are, and the later of two places is kept.
+    fn absorb(&mut self, guest: Library) {
         for show in guest.shows {
             if self.show(&show.id).is_none() {
                 self.shows.push(show);

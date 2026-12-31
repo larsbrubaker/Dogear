@@ -64,6 +64,11 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
                     s.sign_in()
                 })))
         }
+        Keeping::Account if state.library().queue_too_long() => column.add(note(
+            fonts,
+            "Kept in your Great Friends Games account, all but your queue: it has grown too long. \
+             Take some out and it will be kept again.",
+        )),
         Keeping::Account => column.add(note(
             fonts,
             "Kept in your Great Friends Games account. Files you add from a device stay on it.",

@@ -7,8 +7,8 @@
 //! this browser doesn't see it. Without a connection the last account's copy is used, and its
 //! changes go up when the site answers again.
 //!
-//! One request is on its way at a time, because two could arrive in the other order. What is
-//! playing is never interrupted: whoever is signed in is looked at again once it stops.
+//! Only the answer to the last request counts, because two could arrive in the other order. What
+//! is playing is never interrupted: a removal, or someone else signing in, waits until it stops.
 
 use std::cell::{Cell, RefCell};
 
@@ -41,29 +41,27 @@ pub(super) struct Account {
     /// When the request on its way was sent, or 0.
     in_flight: Cell<i64>,
     sent_ms: Cell<i64>,
+    /// The request whose answer is waited for, or empty.
+    sent: RefCell<String>,
     /// Something changed while a request was on its way.
     again: Cell<bool>,
-    /// Someone else is signed in, to be looked at once nothing plays.
+    /// An answer was put off, to be asked for again once nothing plays.
     recheck: Cell<bool>,
-    /// The guest's copy may hold something to move into the account.
-    guest_waits: Cell<bool>,
 }
 
 /// The library to start with: the last account's, or the guest's.
 pub(super) fn load(platform: &dyn Platform) -> (Library, Account) {
     let read = |json: Option<String>| json.and_then(|json| Library::from_json(&json));
-    let guest = read(platform.load()).unwrap_or_default();
     let account = Account::default();
     let library = match platform.last_account() {
         Some(id) => {
-            account.guest_waits.set(!guest.is_empty());
-            let library = read(platform.load_account(&id)).unwrap_or_default();
+            let library = read(platform.load_account(&id));
             account.id.replace(Some(id));
             library
         }
-        None => guest,
+        None => read(platform.load()),
     };
-    (library, account)
+    (library.unwrap_or_default(), account)
 }
 
 impl Inner {
@@ -139,14 +137,19 @@ impl AppState {
             serde_json::to_string(&request).unwrap_or_default()
         };
         account.sent_ms.set(now);
+        account.sent.replace(message.clone());
         if self.0.platform.send_sync(&message) {
             account.in_flight.set(now);
         }
     }
 
-    /// The site's answer: its HTTP status (0 when it couldn't be reached) and body.
-    pub fn site_replied(&self, status: u16, body: &str) {
+    /// The site's answer to `request`: its HTTP status (0 when it couldn't be reached) and body.
+    pub fn site_replied(&self, request: &str, status: u16, body: &str) {
         let account = &self.0.account;
+        if request.is_empty() || *account.sent.borrow() != request {
+            return;
+        }
+        account.sent.borrow_mut().clear();
         account.in_flight.set(0);
         let more = match status {
             200 => serde_json::from_str(body).is_ok_and(|reply| self.take_reply(&reply)),
@@ -176,6 +179,13 @@ impl AppState {
             // Now ask for what this account's copy here lacks.
             return true;
         }
+        let playing = self.current().filter(|_| self.is_playing());
+        if let Some(at) = &playing {
+            if Library::is_removed_by(reply, &at.show) {
+                account.recheck.set(true);
+                return false;
+            }
+        }
         let now = self.now_ms();
         let (taken, before, moved, left) = {
             let mut library = self.0.library.borrow_mut();
@@ -183,10 +193,9 @@ impl AppState {
             let before = library.unconfirmed();
             let taken = library.take(reply);
             // Only once all of the account's is here can the guest's be fitted into it.
-            let moved = !reply.more && account.guest_waits.replace(false);
-            let guest = moved.then(|| self.0.platform.load());
-            if let Some(guest) = guest.flatten().and_then(|json| Library::from_json(&json)) {
-                library.absorb(guest);
+            let moved = !reply.more && library.settle_in();
+            if playing.is_some() {
+                library.current = playing;
             }
             library.note_changes(now);
             (taken, before, moved, library.unconfirmed())
@@ -195,10 +204,6 @@ impl AppState {
             self.follow_along(taken);
         }
         self.save();
-        if moved {
-            // After the account's copy is safe: a crash in between only repeats the move.
-            self.0.platform.save(&Library::default().to_json());
-        }
         if taken.anything || moved {
             self.changed();
         }
@@ -245,12 +250,7 @@ impl AppState {
         let read = |json: Option<String>| json.and_then(|json| Library::from_json(&json));
         let platform = &self.0.platform;
         let next = match id {
-            Some(id) => {
-                if was_guest {
-                    account.guest_waits.set(!self.library().is_empty());
-                }
-                platform.load_account(id)
-            }
+            Some(id) => platform.load_account(id),
             None => platform.load(),
         };
         let mut next = read(next).unwrap_or_default();
@@ -259,10 +259,17 @@ impl AppState {
             car_view: self.library().settings.car_view,
             ..next.settings
         };
-        self.0.library.replace(next);
+        let left = self.0.library.replace(next);
+        if was_guest {
+            self.0.library.borrow_mut().claim(left);
+        }
         account.id.replace(id.map(str::to_string));
-        platform.set_last_account(id);
         self.save();
+        if was_guest {
+            // Only now that the account's copy has it.
+            platform.save(&Library::default().to_json());
+        }
+        platform.set_last_account(id);
         self.show_saved_place();
         self.open_tab(super::Screen::Home);
         self.refresh_stale();

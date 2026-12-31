@@ -90,7 +90,8 @@ impl Device {
             let sent = self.platform.sent.take();
             let Some(request) = sent.last() else { return };
             assert_eq!(sent.len(), 1, "one request at a time");
-            self.state.site_replied(200, &site.answer(who, request));
+            self.state
+                .site_replied(request, 200, &site.answer(who, request));
         }
         panic!("it never stops asking");
     }
@@ -98,10 +99,19 @@ impl Device {
         self.state.site_ready();
         self.settle(site, who);
     }
+    /// The last request it made, if it made any.
+    fn sent(&self) -> Option<String> {
+        self.platform.sent.take().pop()
+    }
+    /// Its request is answered so, by the site or the lack of one.
+    fn answered(&self, status: u16) {
+        let request = self.sent().expect("a request");
+        self.state.site_replied(&request, status, "{}");
+    }
     /// Every request it makes fails.
     fn offline(&self) {
-        while !self.platform.sent.take().is_empty() {
-            self.state.site_replied(0, "");
+        while let Some(request) = self.sent() {
+            self.state.site_replied(&request, 0, "");
         }
     }
     fn at(&self, minutes: i64) -> &Self {
@@ -223,8 +233,7 @@ fn signing_in_moves_what_a_guest_heard_and_loses_nothing_of_the_accounts() {
 
     let laptop = Device::new();
     laptop.state.site_ready();
-    laptop.platform.sent.take();
-    laptop.state.site_replied(401, "{}");
+    laptop.answered(401);
     assert_eq!(laptop.state.keeping(), Keeping::Guest);
     laptop.at(1).state.follow(show("pod", Kind::Podcast));
     laptop.state.follow(show("new", Kind::Podcast));
@@ -260,8 +269,7 @@ fn one_persons_listening_never_reaches_anothers_account() {
     assert!(!site.holds("bob", "pod"));
     // Signed out: a guest sees neither.
     shared.state.site_ready();
-    shared.platform.sent.take();
-    shared.state.site_replied(401, "{}");
+    shared.answered(401);
     assert!(shared.shows().is_empty());
     shared.open(&site, "ann");
     assert_eq!(shared.place(&at("pod", 1)), 111.0);
@@ -325,11 +333,11 @@ fn what_is_playing_is_never_interrupted() {
     phone.settle(&site, "ann");
     car.open(&site, "ann");
     car.state.site_ready();
-    let request = car.platform.sent.take().pop().unwrap();
-    car.state.site_replied(200, &site.answer("bob", &request));
+    let request = car.sent().unwrap();
+    let bobs = site.answer("bob", &request);
+    car.state.site_replied(&request, 200, &bobs);
     car.state.site_ready();
-    car.platform.sent.take();
-    car.state.site_replied(401, "{}");
+    car.answered(401);
     assert_eq!(car.state.current(), Some(at("book", 0)));
     assert!(car.state.is_playing());
     assert!(car.platform.take_calls().is_empty());
@@ -446,11 +454,9 @@ fn a_refusal_is_not_hammered_and_off_the_site_nothing_changes() {
     let site = Site::new();
     let phone = phone(&site);
     phone.at(1).listen(&at("pod", 1), 100.0);
-    phone.platform.sent.take();
-    phone.state.site_replied(500, "");
-    assert!(phone.platform.sent.take().len() <= 1);
-    phone.state.site_replied(500, "");
-    assert!(phone.platform.sent.take().is_empty());
+    phone.answered(500);
+    phone.offline();
+    assert!(phone.sent().is_none());
 
     let alone = Device::new();
     alone.platform.site.set(false);
@@ -459,4 +465,177 @@ fn a_refusal_is_not_hammered_and_off_the_site_nothing_changes() {
     assert_eq!(alone.state.keeping(), Keeping::Browser);
     assert_eq!(alone.shows(), ["pod"]);
     assert_eq!(alone.state.screen(), Screen::Show("pod".into()));
+}
+
+#[test]
+fn a_change_undone_before_the_answer_stays_undone() {
+    let site = Site::new();
+    let phone = phone(&site);
+    let answered_late = |change: &dyn Fn(), undo: &dyn Fn()| {
+        change();
+        let request = phone.sent().unwrap();
+        let answer = site.answer("ann", &request);
+        undo();
+        phone.platform.sent.take();
+        phone.state.site_replied(&request, 200, &answer);
+        phone.settle(&site, "ann");
+    };
+    let queue = || phone.state.toggle_queued(&at("pod", 2));
+    answered_late(&queue, &queue);
+    assert!(phone.state.library().queue.is_empty());
+    phone.at(1);
+    answered_late(&|| phone.state.unfollow("pod"), &|| {
+        phone.at(2).state.follow(show("pod", Kind::Podcast))
+    });
+    assert!(phone.shows().contains(&"pod".into()));
+    // The same when the answer never came.
+    phone.at(3).listen(&at("pod", 1), 100.0);
+    phone.settle(&site, "ann");
+    phone.at(4).state.seek(400.0);
+    let request = phone.sent().unwrap();
+    site.answer("ann", &request);
+    phone.state.site_replied(&request, 0, "");
+    phone.at(5).state.seek(100.0);
+    phone.offline();
+    phone.at(6).open(&site, "ann");
+    assert_eq!(phone.place(&at("pod", 1)), 100.0);
+    let car = Device::new();
+    car.at(7).open(&site, "ann");
+    assert_eq!(car.place(&at("pod", 1)), 100.0);
+}
+
+#[test]
+fn a_guests_library_goes_to_whoever_signed_in_first_and_never_to_the_next() {
+    let site = Site::new();
+    let laptop = Device::new();
+    laptop.state.follow(show("private", Kind::Podcast));
+    laptop.state.site_ready();
+    let request = laptop.sent().unwrap();
+    let anns = site.answer("ann", &request);
+    laptop.state.site_replied(&request, 200, &anns);
+    // Ann's connection drops before it is moved in, and Bob signs in next.
+    laptop.offline();
+    let laptop = Device::reopened(laptop.platform);
+    laptop.at(5).open(&site, "bob");
+    assert!(!site.holds("bob", "private") && laptop.shows().is_empty());
+    laptop.open(&site, "ann");
+    assert_eq!(laptop.shows(), ["private"]);
+    assert!(site.holds("ann", "private"));
+}
+
+#[test]
+fn signing_in_while_something_plays_keeps_both_places() {
+    let site = Site::new();
+    let phone = phone(&site);
+    phone.state.site_ready();
+    phone.answered(401);
+    phone.at(1).state.follow(show("mine", Kind::Podcast));
+    phone.listen(&at("mine", 0), 500.0);
+    phone.at(2).state.site_ready();
+    let request = phone.sent().unwrap();
+    let answer = site.answer("ann", &request);
+    phone.state.site_replied(&request, 200, &answer);
+    let request = phone.sent().unwrap();
+    phone.state.play(&at("pod", 1));
+    phone.state.audio_playing();
+    phone.state.audio_time(30.0, 600.0);
+    let answer = site.answer("ann", &request);
+    phone.state.site_replied(&request, 200, &answer);
+    phone.at(3).state.audio_time(60.0, 600.0);
+    phone.state.audio_paused();
+    assert_eq!(phone.place(&at("mine", 0)), 500.0);
+    assert_eq!(phone.place(&at("pod", 1)), 60.0);
+}
+
+#[test]
+fn a_show_removed_elsewhere_plays_on_until_it_stops() {
+    let site = Site::new();
+    let phone = phone(&site);
+    let car = Device::new();
+    car.open(&site, "ann");
+    car.state.follow(show("pod", Kind::Podcast));
+    car.at(1).state.play(&at("pod", 0));
+    car.state.audio_playing();
+    car.settle(&site, "ann");
+    phone.at(2).state.unfollow("pod");
+    phone.settle(&site, "ann");
+    car.platform.take_calls();
+    car.at(3).open(&site, "ann");
+    car.at(5).state.audio_time(90.0, 600.0);
+    car.settle(&site, "ann");
+    assert!(car.state.is_playing() && car.platform.take_calls().is_empty());
+    car.state.audio_paused();
+    car.settle(&site, "ann");
+    assert_eq!(car.shows(), ["book"]);
+    phone.at(6).open(&site, "ann");
+    assert_eq!(phone.shows(), ["book"]);
+}
+
+#[test]
+fn answers_out_of_order_do_not_stop_it() {
+    let site = Site::new();
+    let phone = Device::new();
+    phone.open(&site, "ann");
+    for i in 0..150 {
+        phone.state.follow(show(&format!("s{i}"), Kind::Podcast));
+    }
+    phone.settle(&site, "ann");
+    // Opened again: it asks before it has heard from the site's script, and again at a change.
+    let phone = Device::reopened(phone.platform);
+    phone.platform.site.set(false);
+    phone.at(1).state.site_ready();
+    phone.state.toggle_queued(&at("s1", 1));
+    let sent = phone.platform.sent.take();
+    phone.platform.site.set(true);
+    let answers: Vec<_> = sent.iter().map(|r| site.answer("ann", r)).collect();
+    assert_eq!(sent.len(), 2);
+    phone.state.site_replied(&sent[1], 200, &answers[1]);
+    phone.state.site_replied(&sent[0], 200, &answers[0]);
+    phone.settle(&site, "ann");
+    assert_eq!(phone.state.library().unconfirmed(), 0);
+    phone.at(2).listen(&at("s3", 1), 577.7);
+    phone.settle(&site, "ann");
+    assert!(site.holds("ann", "577.7"));
+}
+
+#[test]
+fn a_restore_read_in_parts_brings_nothing_removed_back() {
+    let mut site = Site::new();
+    let phone = phone(&site);
+    let backup = site.accounts.borrow()["ann"].0.clone();
+    phone.at(1).listen(&at("book", 1), 50.0);
+    phone.state.unfollow("pod");
+    phone.settle(&site, "ann");
+    site.accounts.borrow_mut().get_mut("ann").unwrap().0 = backup;
+    site.page = 1;
+    phone.at(3).open(&site, "ann");
+    assert_eq!(phone.shows(), ["book"]);
+    assert_eq!(phone.place(&at("book", 1)), 50.0);
+}
+
+#[test]
+fn a_long_queue_is_kept_and_one_too_long_says_so() {
+    let site = Site::new();
+    let phone = phone(&site);
+    let mut long = show(
+        "https://feeds.example.com/a-show-with-a-name/rss",
+        Kind::Podcast,
+    );
+    long.episodes = (0..500)
+        .map(|i| Episode {
+            id: format!("0b1e6c1e-6f0c-4a53-9a0b-{i:012}"),
+            ..long.episodes[0].clone()
+        })
+        .collect();
+    phone.state.follow(long.clone());
+    for (i, episode) in long.episodes.iter().enumerate() {
+        phone
+            .state
+            .toggle_queued(&EpisodeRef::new(&long.id, &episode.id));
+        if i == 249 {
+            phone.settle(&site, "ann");
+            assert!(site.holds("ann", &episode.id) && !phone.state.library().queue_too_long());
+        }
+    }
+    assert!(phone.state.library().queue_too_long());
 }
