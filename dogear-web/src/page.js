@@ -244,7 +244,12 @@ function listen() {
   audio.addEventListener('seeked', tellPlace);
   audio.addEventListener('ratechange', tellPlace);
   // The end of a track pauses too, and is told as its end.
-  audio.addEventListener('pause', () => { if (ready && !audio.ended) app.paused(); });
+  audio.addEventListener('pause', () => {
+    if (!ready || audio.ended) return;
+    // A call or unplugged headphones pause it too, and it stays so until Play.
+    wanted = false;
+    app.paused();
+  });
   audio.addEventListener('ended', () => {
     if (!ready) return;
     if (growing && !(growing.done && held === growing.secs)) { waitFor(held); return; }

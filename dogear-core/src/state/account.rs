@@ -190,14 +190,17 @@ impl AppState {
             }
         }
         let now = self.now_ms();
-        let read_aloud = |state: &Self| -> Vec<(String, String)> {
-            let library = state.library();
-            let books = library.shows.iter();
-            books
-                .filter_map(|s| Some((s.read_aloud()?.to_string(), s.voice.clone())))
-                .collect()
+        let books = || -> Vec<String> {
+            let library = self.library();
+            let books = library.shows.iter().filter_map(|show| show.read_aloud());
+            books.map(str::to_string).collect()
         };
-        let books = read_aloud(self);
+        let voice = || {
+            let library = self.library();
+            let show = held.as_ref().and_then(|at| library.show(&at.show));
+            show.map(|show| show.voice.clone())
+        };
+        let (had, sounding) = (books(), voice());
         let (taken, before, moved, left) = {
             let mut library = self.0.library.borrow_mut();
             library.note_changes(now);
@@ -212,14 +215,12 @@ impl AppState {
             library.note_changes(now);
             (taken, before, moved, library.unconfirmed())
         };
-        let still = read_aloud(self);
-        for (book, _) in &books {
-            if !still.iter().any(|(id, _)| id == book) {
-                self.0.platform.forget_reading(book);
-            }
+        let still = books();
+        for book in had.iter().filter(|book| !still.contains(book)) {
+            self.0.platform.forget_reading(book);
         }
         // Another voice's sound has its places elsewhere.
-        if held.is_some() && (self.current() != held || still != books) {
+        if held.is_some() && (self.current() != held || voice() != sounding) {
             self.unload();
         }
         if taken.anything || moved {

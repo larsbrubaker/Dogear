@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::model::{Episode, EpisodeRef, Kind, Library, Progress, Show, Source};
+use crate::shelf::voice_of;
 
 /// Most entries sent at once; the rest follow in the next request.
 const MAX_SENT: usize = 100;
@@ -399,7 +400,9 @@ impl Library {
                 match self.show_mut(&id) {
                     Some(ours) => {
                         ours.speed = show.speed;
+                        let longer = voice_of(&show.voice).pace / voice_of(&ours.voice).pace;
                         ours.voice = show.voice;
+                        self.stretch_waiting_places(&id, longer);
                     }
                     None => {
                         taken.shows = true;
@@ -427,6 +430,24 @@ impl Library {
                 let queue: Vec<_> = queue.into_iter().chain(mine).collect();
                 taken.anything |= queue != self.queue;
                 self.queue = queue;
+            }
+        }
+    }
+
+    /// Another voice takes `longer` times as long over `show`. The account's own places were moved
+    /// when it was chosen; the ones it doesn't have yet are moved here.
+    fn stretch_waiting_places(&mut self, show: &str, longer: f64) {
+        for (key, mark) in &mut self.ledger.pending {
+            let place = key.strip_prefix("place:");
+            let ours = place.filter(|p| p.split_once('\n').is_some_and(|(of, _)| of == show));
+            if let Some(place) = ours.and_then(|place| self.progress.get_mut(place)) {
+                place.pos *= longer;
+                place.secs *= longer;
+                // Newer than itself unmoved, which the account may be sending back right now.
+                *mark = Mark {
+                    at: mark.at + 1,
+                    value: Some(place_mark(place)),
+                };
             }
         }
     }
