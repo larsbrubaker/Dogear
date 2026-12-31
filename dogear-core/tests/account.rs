@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use dogear_core::model::{Episode, EpisodeRef, Kind, Library, Show, Source};
-use dogear_core::platform::{PickedFile, RecordingPlatform};
+use dogear_core::platform::{Fetched, PickedFile, RecordingPlatform};
 use dogear_core::state::Keeping;
 use dogear_core::{AppState, Screen};
 use serde_json::{json, Value};
@@ -149,6 +149,7 @@ fn show(id: &str, kind: Kind) -> Show {
         art: String::new(),
         source: Source::Feed,
         speed: 1.0,
+        voice: String::new(),
         episodes: (0..4).map(episode).collect(),
         refreshed_ms: NOW,
     }
@@ -731,4 +732,51 @@ fn a_guests_long_podcast_is_cut_in_the_accounts_copy_too() {
     laptop.state.site_replied(&request, 200, &answer);
     let size = laptop.platform.accounts.borrow()["ann"].len();
     assert!(size < 60_000, "{size} bytes");
+}
+
+#[test]
+fn the_voice_chosen_for_a_book_follows_and_stays() {
+    use dogear_core::shelf::{shows, BOOKS};
+    let list = include_str!("../../web/public/books/books.json");
+    let book = shows(list, BOOKS, NOW).unwrap().remove(0);
+    let (id, chapter) = (book.id.clone(), EpisodeRef::new(&book.id, "001"));
+    let site = Site::new();
+    let (phone, laptop) = (Device::new(), Device::new());
+    phone.state.follow(book);
+    phone.open(&site, "ann");
+    laptop.at(1).open(&site, "ann");
+    for (request, _) in laptop.platform.fetches.take() {
+        let list = Fetched::Text(list.into());
+        laptop.state.fetched(request, list);
+    }
+    let voice = |device: &Device| device.state.library().show(&id).unwrap().voice.clone();
+    // The laptop holds it, paused, in the first voice.
+    laptop.at(2).listen(&chapter, 100.0);
+    laptop.settle(&site, "ann");
+    phone.at(3).open(&site, "ann");
+    phone.state.set_voice(&id, "miles");
+    phone.settle(&site, "ann");
+    assert_eq!(voice(&phone), "miles");
+    laptop.at(4).open(&site, "ann");
+    assert_eq!(voice(&laptop), "miles");
+    // It has to be loaded again, at the new voice's place.
+    laptop.state.toggle();
+    let track = laptop.platform.last_track().unwrap();
+    assert!(track.media.contains("miles"));
+    assert!((track.start - 93.0).abs() < 4.0, "{}", track.start);
+    laptop.state.audio_playing();
+    // While it plays, a change waits.
+    phone.at(5).state.set_voice(&id, "maeve");
+    phone.settle(&site, "ann");
+    laptop.at(6).open(&site, "ann");
+    assert_eq!(voice(&laptop), "miles");
+    // Removed on one, its chapters go from the other.
+    laptop.state.audio_paused();
+    laptop.settle(&site, "ann");
+    phone.at(8).state.unfollow(&id);
+    phone.settle(&site, "ann");
+    laptop.platform.take_calls();
+    laptop.at(9).open(&site, "ann");
+    let calls = laptop.platform.take_calls();
+    assert!(calls.contains(&"forget monte-cristo".to_string()));
 }

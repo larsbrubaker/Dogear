@@ -1,4 +1,4 @@
-# Dogear
+# Dog Ear
 
 A podcast and audiobook player on agg-gui, in Rust and WebAssembly. README.md says what it does;
 `docs/PLAN.md` says what is next and why.
@@ -15,7 +15,11 @@ next chapter, plays by itself. Hold new features to that.
   format), `feed` / `directory` read feeds and searches, `state` is what every tap and audio event
   does, `sync` merges the library with an account's, `platform` is the seam to the browser, `ui` is the screens.
 - `dogear-web`: the browser. `src/page.js` has the audio element, IndexedDB files and fetching.
-- `web`: the page that loads it.
+  `src/reading.js` decides which chapters to read aloud and keeps them.
+- `web`: the page that loads it. `src/reader.ts` makes the sound of a chapter, `public/books` has the
+  books' text, and `scripts/get-voice.ts` gets the voice.
+- `shelf` lists what can be added without a search: the books read aloud, and the music of Great
+  Friends Games, whose list and sound are in the site's repo (`site/assets/music`).
 
 ## Rules
 
@@ -39,6 +43,10 @@ next chapter, plays by itself. Hold new features to that.
 - Reproduce a bug in a failing test before fixing it. Files over 800 lines are due for splitting
   into real modules, not trimming.
 
+- **Reading aloud happens on the listener's device**, never on a server, and what it needs comes from
+  the page's own address. The voice reads numerals and "M." wrong, so `scripts/make_book.py` puts
+  them into words. The in-app browser never starts its worker: try it in Chrome.
+
 ## Check
 
 ```sh
@@ -52,7 +60,7 @@ cd web && bun run check
 `Cargo.lock` written inside the rust-apps folder can pick up stray `[[patch.unused]]` entries that
 break the Great Friends Games build. Write it from a clone with only the libraries beside it.
 
-## The look of Dogear
+## The look of Dog Ear
 
 The logo is a dark metal slab with a folded brass corner (`web/public/icon-*.png`), the mascot is a
 dog folded from paper (`web/public/dog.png`), and pages cut to a sound wave are the third picture.

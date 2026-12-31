@@ -5,6 +5,7 @@ use crate::directory::{self, Found};
 use crate::feed;
 use crate::model::{Episode, Kind, Show, Source};
 use crate::platform::{Fetched, PickedFile};
+use crate::shelf;
 
 /// A podcast's list is read again after this long.
 const STALE_MS: i64 = 30 * 60 * 1000;
@@ -23,6 +24,8 @@ pub(super) enum Want {
     Feed(String),
     /// An address the person pasted.
     Link(String),
+    /// One of `crate::shelf`'s lists.
+    Shelf(&'static str),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -132,7 +135,7 @@ fn shared_title(names: &[&str]) -> String {
 }
 
 impl AppState {
-    fn ask(&self, want: Want, url: &str) {
+    pub(super) fn ask(&self, want: Want, url: &str) {
         let ticket = self.0.next_ticket.replace(self.0.next_ticket.get() + 1);
         self.0.wants.borrow_mut().insert(ticket, want);
         self.0.platform.fetch(ticket, url);
@@ -196,6 +199,9 @@ impl AppState {
                 self.0.platform.delete_file(key);
             }
         }
+        if let Some(book) = show.read_aloud() {
+            self.0.platform.forget_reading(book);
+        }
         self.saved_change();
         self.back();
     }
@@ -227,6 +233,7 @@ impl AppState {
                     &directory::book_chapters_url(&book),
                 );
             }
+            Some(Source::Shelf { list, .. }) => self.ask(Want::Listing(id.into()), &list),
             Some(Source::Feed) => self.ask(Want::Feed(id.into()), id),
             Some(Source::Fixed) | None => {}
         }
@@ -280,6 +287,9 @@ impl AppState {
                 let episodes = text
                     .and_then(|text| match &source {
                         Some(Source::Archive { id: book }) => directory::book_chapters(text, book),
+                        Some(Source::Shelf { list, .. }) => shelf::shows(text, list, now)
+                            .and_then(|shows| shows.into_iter().find(|s| s.id == id))
+                            .map(|show| show.episodes),
                         _ => directory::podcast_episodes(text),
                     })
                     .filter(|list| !list.is_empty());
@@ -294,6 +304,7 @@ impl AppState {
                 Some(show) => self.take_episodes(&id, show.episodes, now),
                 None => self.no_answer(&id),
             },
+            Want::Shelf(list) => self.shelf_arrived(list, &answer),
             Want::Link(url) => match answer {
                 Fetched::Audio => self.add_link(&url),
                 Fetched::Text(text) => match feed::parse(&text, &url, now) {
@@ -308,7 +319,7 @@ impl AppState {
         self.changed();
     }
 
-    fn take_episodes(&self, id: &str, episodes: Vec<Episode>, now: i64) {
+    pub(super) fn take_episodes(&self, id: &str, episodes: Vec<Episode>, now: i64) {
         self.0.library.borrow_mut().refreshed(id, episodes, now);
         self.save();
     }
@@ -348,6 +359,7 @@ impl AppState {
             art: String::new(),
             source: Source::Fixed,
             speed: 1.0,
+            voice: String::new(),
             episodes: vec![Episode {
                 id: "file".into(),
                 title,
@@ -390,6 +402,7 @@ impl AppState {
             art: String::new(),
             source: Source::Fixed,
             speed: 1.0,
+            voice: String::new(),
             episodes,
             refreshed_ms: self.now_ms(),
         });

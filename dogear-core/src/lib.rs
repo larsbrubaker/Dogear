@@ -1,6 +1,6 @@
 //! # dogear-core
 //!
-//! The target-agnostic heart of Dogear, a podcast and audiobook player that opens on what you
+//! The target-agnostic heart of Dog Ear, a podcast and audiobook player that opens on what you
 //! are listening to. A shell (`dogear-web`) supplies a [`Platform`] (audio, fetching, storage),
 //! makes an [`AppState`] over it and calls [`build_app`]; the headless tests do the same with
 //! [`platform::RecordingPlatform`].
@@ -19,6 +19,7 @@ pub mod feed;
 pub mod fonts;
 pub mod model;
 pub mod platform;
+pub mod shelf;
 pub mod state;
 pub mod sync;
 pub mod theme;
@@ -29,7 +30,7 @@ pub use platform::Platform;
 pub use state::{AppState, Screen};
 
 /// The product name.
-pub const APP_TITLE: &str = "Dogear";
+pub const APP_TITLE: &str = "Dog Ear";
 
 /// Build the whole app over `state`. Call [`install_theme_and_fonts`] first.
 pub fn build_app(state: &AppState, fonts: &Fonts) -> agg_gui::App {

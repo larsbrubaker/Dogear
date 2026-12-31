@@ -96,7 +96,8 @@ pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
         let text = cut(ctx, style, &title, room);
         draw_text(ctx, style, &text, x, 43.0, Align::Left);
         let style = Style::new(&fonts.ui, 12.5, theme::TEXT_DIM);
-        let text = cut(ctx, style, &cover.title, room);
+        let second = state.readying().unwrap_or_else(|| cover.title.clone());
+        let text = cut(ctx, style, &second, room);
         draw_text(ctx, style, &text, x, 23.0, Align::Left);
     });
     let s = ui.state.clone();
@@ -228,7 +229,12 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
         art.with_width(side).with_margin(margin(8.0, 18.0)),
     ));
 
-    let (title, name, f) = (episode.title.clone(), show.title.clone(), fonts.clone());
+    let (title, name, f, now) = (
+        episode.title.clone(),
+        show.title.clone(),
+        fonts.clone(),
+        state.clone(),
+    );
     column = column.add(Box::new(
         Painted::new(76.0, move |ctx, size| {
             let style = Style::new(&f.bold, 20.0, theme::TEXT);
@@ -239,6 +245,7 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
                 y -= 25.0;
             }
             let style = Style::new(&f.ui, 14.0, theme::TEXT_DIM);
+            let name = now.readying().unwrap_or_else(|| name.clone());
             let name = cut(ctx, style, &name, size.width);
             draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);
         })

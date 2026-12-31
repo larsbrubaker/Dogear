@@ -2,11 +2,13 @@
 //!
 //! Widgets hold a clone. Lists are rebuilt when [`AppState::version`] moves; the playing
 //! position is read live while painting, so a tick of the clock only repaints.
-//! [`player`] is playback, [`account`] keeps the library in an account, [`adding`] is searching, following and refreshing.
+//! [`player`] is playback, [`account`] keeps the library in an account, [`adding`] is searching,
+//! following and refreshing, and [`shelves`] what comes with the page and is read aloud.
 
 mod account;
 mod adding;
 mod player;
+mod shelves;
 
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::HashMap;
@@ -54,6 +56,7 @@ struct Inner {
     playback: player::Playback,
     account: account::Account,
     search: RefCell<Search>,
+    shelves: shelves::Shelves,
     wants: RefCell<HashMap<u64, Want>>,
     next_ticket: Cell<u64>,
 }
@@ -75,6 +78,7 @@ impl AppState {
             playback: player::Playback::default(),
             account,
             search: RefCell::default(),
+            shelves: shelves::Shelves::default(),
             wants: RefCell::default(),
             next_ticket: Cell::new(1),
         }));

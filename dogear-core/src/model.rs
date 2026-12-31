@@ -24,6 +24,15 @@ pub enum Kind {
     Podcast,
     /// Chapters in order; finishing one leads to the next.
     Book,
+    /// Tracks of music in order, played again as often as you like.
+    Album,
+}
+
+impl Kind {
+    /// Whether finishing one part leads to the next.
+    pub fn goes_on(self) -> bool {
+        self != Self::Podcast
+    }
 }
 
 /// Where a show's list of episodes comes from.
@@ -36,6 +45,9 @@ pub enum Source {
     Feed,
     /// An audiobook on the Internet Archive.
     Archive { id: String },
+    /// One entry of a list kept beside the page ([`crate::shelf`]): the site's own music, or a
+    /// book this device reads aloud.
+    Shelf { list: String, id: String },
     /// Nothing to refresh: your own files, or one linked file.
     Fixed,
 }
@@ -57,7 +69,7 @@ pub struct Episode {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Show {
-    /// The feed's address, `archive:<id>`, `link:<address>` or `files:<time added>`.
+    /// The feed's address, `archive:<id>`, `shelf:<list>#<id>`, `link:<address>` or `files:<time added>`.
     pub id: String,
     pub kind: Kind,
     pub title: String,
@@ -69,6 +81,9 @@ pub struct Show {
     /// Playback speed, remembered for each show.
     #[serde(default = "normal_speed")]
     pub speed: f64,
+    /// Who reads it, by [`crate::shelf::VOICES`]' ids, for a book read aloud; empty is the first.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub voice: String,
     /// Podcasts newest first, books in reading order.
     #[serde(default)]
     pub episodes: Vec<Episode>,
@@ -227,7 +242,7 @@ impl Library {
                         .filter(|(_, _, p)| !p.done && p.pos > 0.0)
                         .map(|(_, at, p)| (p.at_ms, at)),
                 ),
-                Kind::Book => {
+                Kind::Book | Kind::Album => {
                     let Some((i, at, p)) = started.max_by_key(|(i, _, p)| (p.at_ms, *i)) else {
                         continue;
                     };
@@ -269,7 +284,7 @@ impl Library {
         if let Some(next) = queued {
             return Some(next.clone());
         }
-        let show = self.show(&at.show).filter(|s| s.kind == Kind::Book)?;
+        let show = self.show(&at.show).filter(|s| s.kind.goes_on())?;
         let index = show.episodes.iter().position(|e| e.id == at.episode)?;
         let next = show.episodes.get(index + 1)?;
         Some(EpisodeRef::new(&show.id, &next.id))
@@ -299,11 +314,13 @@ impl Library {
     }
 
     pub fn from_json(json: &str) -> Option<Self> {
-        serde_json::from_str(json).ok()
+        let mut library: Self = serde_json::from_str(json).ok()?;
+        library.ledger.read_by_this_build();
+        Some(library)
     }
 }
 
-/// Where to resume: a little earlier the longer you were away, to pick up the thread.
+/// Where to resume someone talking: a little earlier the longer you were away, to pick up the thread.
 pub fn resume_at(progress: Progress, now_ms: i64) -> f64 {
     if progress.done {
         return 0.0;
@@ -332,6 +349,7 @@ mod tests {
             art: String::new(),
             source: Source::Feed,
             speed: 1.0,
+            voice: String::new(),
             episodes: (0..episodes)
                 .map(|i| Episode {
                     id: format!("e{i}"),

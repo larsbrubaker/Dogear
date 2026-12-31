@@ -1,4 +1,4 @@
-//! # Browser shell for Dogear
+//! # Browser shell for Dog Ear
 //!
 //! `agg-gui-web-shell` owns the canvas, the frame loop and input. `page.js` holds the audio
 //! element, the files kept in this browser (IndexedDB), and fetching; [`WebPlatform`] calls it,
@@ -37,7 +37,15 @@ fn account_storage(account: &str) -> LocalStorageSettings {
 #[wasm_bindgen(module = "/src/page.js")]
 extern "C" {
     fn dg_start(calls: Calls);
-    fn dg_play(media: &str, from: f64, speed: f64, title: &str, show: &str, art: &str);
+    fn dg_play(
+        media: &str,
+        from: f64,
+        speed: f64,
+        title: &str,
+        show: &str,
+        art: &str,
+        next: Vec<String>,
+    );
     fn dg_resume();
     fn dg_pause();
     fn dg_seek(to: f64);
@@ -47,11 +55,18 @@ extern "C" {
     fn dg_art(url: &str);
     fn dg_pick_files();
     fn dg_delete_file(key: &str);
+
     fn dg_asked_for_car() -> bool;
     fn dg_watch_site();
     fn dg_send_sync(request: &str) -> bool;
     fn dg_sign_in();
     fn dg_forget(key: &str);
+}
+
+// Named here so that it is put beside page.js, which imports it.
+#[wasm_bindgen(module = "/src/reading.js")]
+extern "C" {
+    fn dg_forget_reading(book: &str);
 }
 
 /// What the page tells the app.
@@ -70,6 +85,10 @@ impl Calls {
     }
     pub fn waiting(&self) {
         self.state.audio_waiting();
+    }
+    /// A chapter is being made: how much of the voice is here, or -1 once it reads.
+    pub fn readying(&self, percent: i32) {
+        self.state.audio_readying(u32::try_from(percent).ok());
     }
     pub fn paused(&self) {
         self.state.audio_paused();
@@ -101,9 +120,11 @@ impl Calls {
     }
     pub fn site_ready(&self) {
         self.state.site_ready();
+        self.state.look_for_music();
     }
     pub fn site_replied(&self, request: &str, status: u16, body: &str) {
         self.state.site_replied(request, status, body);
+        self.state.look_for_music();
     }
     pub fn fetched(&self, ticket: f64, kind: &str, text: String) {
         let answer = match kind {
@@ -178,6 +199,7 @@ impl Platform for WebPlatform {
             &track.title,
             &track.show,
             &track.art,
+            track.next.clone(),
         );
     }
     fn resume(&self) {
@@ -200,6 +222,9 @@ impl Platform for WebPlatform {
     }
     fn delete_file(&self, key: &str) {
         dg_delete_file(key);
+    }
+    fn forget_reading(&self, book: &str) {
+        dg_forget_reading(book);
     }
 }
 
@@ -227,6 +252,7 @@ pub fn main() -> Result<(), JsValue> {
             state: state.clone(),
         });
         state.refresh_stale();
+        state.look_for_books();
         dg_watch_site();
         state.site_ready();
         Ok((build_app(&state, &fonts), Host))

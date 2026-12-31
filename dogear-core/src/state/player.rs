@@ -5,11 +5,16 @@ use std::cell::Cell;
 use agg_gui::animation::request_draw;
 
 use super::{AppState, Screen};
-use crate::model::{resume_at, EpisodeRef, Progress, NEARLY_DONE_SECS};
+use crate::model::{resume_at, EpisodeRef, Kind, Progress, NEARLY_DONE_SECS};
 use crate::platform::Track;
+use crate::shelf::with_voice;
 
 /// How often the place is saved while playing.
 const SAVE_EVERY_MS: i64 = 5_000;
+/// How many chapters of a book read aloud are made ahead.
+const READ_AHEAD: usize = 2;
+/// Music with less than this left counts as heard; a song can be shorter than two minutes.
+const SONG_DONE_SECS: f64 = 3.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Sleep {
@@ -87,6 +92,11 @@ impl AppState {
         self.start(at);
     }
 
+    /// Start `at` afresh, though it is already the current one.
+    pub(super) fn play_again(&self, at: &EpisodeRef) {
+        self.start(at);
+    }
+
     fn start(&self, at: &EpisodeRef) {
         let now = self.now_ms();
         let mut library = self.0.library.borrow_mut();
@@ -94,14 +104,29 @@ impl AppState {
         let Some((show, episode)) = library.find(at) else {
             return;
         };
-        let start = resume_at(progress, now);
+        let start = match show.kind {
+            Kind::Album if progress.done => 0.0,
+            Kind::Album => progress.pos,
+            _ => resume_at(progress, now),
+        };
         let secs = if progress.secs > 0.0 {
             progress.secs
         } else {
             episode.secs
         };
+        let next = match show.read_aloud() {
+            Some(_) => {
+                let rest = show.episodes.iter().skip_while(|e| e.id != at.episode);
+                rest.skip(1)
+                    .take(READ_AHEAD)
+                    .map(|e| with_voice(&e.media, &show.voice))
+                    .collect()
+            }
+            None => Vec::new(),
+        };
         let track = Track {
-            media: episode.media.clone(),
+            media: with_voice(&episode.media, &show.voice),
+            next,
             start,
             speed: show.speed,
             title: episode.title.clone(),
@@ -118,6 +143,7 @@ impl AppState {
         playback.playing.set(true);
         playback.waiting.set(true);
         self.0.notice.replace(None);
+        self.readied();
         self.0.platform.play(&track);
         self.saved_change();
     }
@@ -130,9 +156,11 @@ impl AppState {
             self.0.platform.pause();
         } else if playback.loaded.get() {
             let back = resume_at(self.library().progress(&at), self.now_ms());
-            if back < playback.pos.get() && back > 0.0 {
+            if back < playback.pos.get() && back > 0.0 && !self.is_music(&at) {
                 self.0.platform.seek(back);
             }
+            // Also while its sound is still on its way, so that the next tap pauses.
+            playback.playing.set(true);
             self.0.platform.resume();
         } else {
             self.start(&at);
@@ -215,7 +243,12 @@ impl AppState {
         if pos <= 0.0 && self.library().progress(&at).at_ms == 0 {
             return;
         }
-        let done = secs > 0.0 && pos >= secs - NEARLY_DONE_SECS.min(secs / 2.0);
+        let near = if self.is_music(&at) {
+            SONG_DONE_SECS
+        } else {
+            NEARLY_DONE_SECS
+        };
+        let done = secs > 0.0 && pos >= secs - near.min(secs / 2.0);
         let at_ms = self.now_ms();
         let progress = Progress {
             pos,
@@ -288,6 +321,7 @@ impl AppState {
     pub fn audio_playing(&self) {
         self.0.playback.playing.set(true);
         self.0.playback.waiting.set(false);
+        self.readied();
         self.changed();
     }
 

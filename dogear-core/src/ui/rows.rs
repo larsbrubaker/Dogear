@@ -10,7 +10,7 @@ use super::kit::{
 use super::Ui;
 use crate::dates;
 use crate::fonts::{fa, Fonts};
-use crate::model::EpisodeRef;
+use crate::model::{EpisodeRef, Kind};
 use crate::theme;
 
 const ROW: f64 = 84.0;
@@ -156,11 +156,15 @@ impl Card {
 /// How an episode stands: how much is left, or when it came out and how long it is.
 fn standing(ui: &Ui, at: &EpisodeRef) -> (String, Option<f64>, bool) {
     let library = ui.state.library();
-    let Some((_, episode)) = library.find(at) else {
+    let Some((show, episode)) = library.find(at) else {
         return (String::new(), None, false);
     };
     let p = library.progress(at);
     let secs = if p.secs > 0.0 { p.secs } else { episode.secs };
+    // A song is never done with.
+    if p.done && show.kind == Kind::Album {
+        return (dates::length(secs), None, false);
+    }
     if p.done {
         return ("Finished".into(), None, true);
     }

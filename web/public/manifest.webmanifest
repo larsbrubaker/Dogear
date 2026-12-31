@@ -1,6 +1,6 @@
 {
-  "name": "Dogear",
-  "short_name": "Dogear",
+  "name": "Dog Ear",
+  "short_name": "Dog Ear",
   "description": "A podcast and audiobook player that opens on what you are listening to.",
   "start_url": "./",
   "scope": "./",

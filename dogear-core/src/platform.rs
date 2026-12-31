@@ -8,7 +8,7 @@ use std::collections::HashMap;
 /// What the player is told to play.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
-    /// A web address, or `file:<key>`.
+    /// A web address, `file:<key>`, or `read:<voice>/<book>/<chapter>` to be read aloud.
     pub media: String,
     pub start: f64,
     pub speed: f64,
@@ -16,6 +16,9 @@ pub struct Track {
     pub title: String,
     pub show: String,
     pub art: String,
+    /// The media of the parts after this one, for a book read aloud: made ahead, because a phone
+    /// may not make any while its screen is locked.
+    pub next: Vec<String>,
 }
 
 /// The answer to a [`Platform::fetch`].
@@ -68,6 +71,8 @@ pub trait Platform {
     /// Ask for sound files, answering `AppState::files_picked`.
     fn pick_files(&self);
     fn delete_file(&self, key: &str);
+    /// Delete the chapters of `book` that were read aloud and kept here.
+    fn forget_reading(&self, book: &str);
 }
 
 /// A platform that writes down what it was asked, for tests.
@@ -163,5 +168,8 @@ impl Platform for RecordingPlatform {
     }
     fn delete_file(&self, key: &str) {
         self.note(format!("delete {key}"));
+    }
+    fn forget_reading(&self, book: &str) {
+        self.note(format!("forget {book}"));
     }
 }

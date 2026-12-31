@@ -1,4 +1,4 @@
-// The page's half of Dogear: the sound, the files you add, and reading addresses.
+// The page's half of Dog Ear: the sound, the files you add, and reading addresses.
 //
 // One plain <audio> element plays everything. It is not routed through Web Audio, because
 // phones silence that when the screen locks. Its events go straight to the app, not through the
@@ -6,6 +6,8 @@
 // chapter with the phone in a pocket.
 //
 // Nothing here logs an address: a private feed's address is its password.
+
+import { keepReadingsIn, kept, make, makeAhead } from './reading.js';
 
 const audio = new Audio();
 audio.preload = 'auto';
@@ -38,6 +40,8 @@ function files(mode, work) {
     change.onabort = change.onerror = () => fail(change.error);
   }));
 }
+
+keepReadingsIn(files);
 
 // Browsers go by a file's type, and give .m4b none or one they won't play.
 const TYPES = {
@@ -90,47 +94,126 @@ function start() {
   });
 }
 
-export async function dg_play(media, from, speed, title, show, art) {
+// The chapter being played while it is still being made, and how much of it the element holds. It
+// is played up to there, always the end of a passage, and then loaded again with what has been
+// added.
+let growing = null;
+let held = 0;
+// The element holds something else, or not enough, and what is wanted is on its way.
+let coming = false;
+// Seconds that must be ready before it starts or goes on.
+const LEAD = 20;
+
+function load(url) {
+  const mine = turn;
+  coming = false;
+  audio.src = url;
+  // As the element has it, in full.
+  const { src } = audio;
+  audio.addEventListener('loadedmetadata', () => {
+    if (mine !== turn || audio.src !== src) return;
+    if (startAt > 0) audio.currentTime = Math.min(startAt, audio.duration);
+    ready = true;
+  }, { once: true });
+  if (wanted) start();
+}
+
+function loadBlob(blob) {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  load(objectUrl = URL.createObjectURL(blob));
+}
+
+// Load what has been made, once there is enough past the place wanted.
+function loadMade() {
+  const it = growing;
+  if (ready || !it) return;
+  if (it.failed) {
+    growing = null;
+    wanted = false;
+    app.failed();
+  } else if (it.done || it.secs >= startAt + LEAD) {
+    held = it.secs;
+    loadBlob(window.dogearReader.wav(it.sound));
+  } else if (it.secs === 0) {
+    app.readying(it.percent ?? -1);
+  }
+}
+
+// Wait for the sound at `to`, which the element doesn't hold.
+function waitFor(to) {
+  startAt = to;
+  ready = false;
+  coming = true;
+  audio.pause();
+  if (wanted) app.waiting();
+  loadMade();
+}
+
+export async function dg_play(media, from, speed, title, show, art, next) {
   const mine = ++turn;
   ready = false;
   startAt = from;
   wanted = true;
   if ('mediaSession' in navigator) {
     const artwork = art ? [{ src: art, sizes: '400x400' }] : [];
-    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: show, album: 'Dogear', artwork });
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: show, album: 'Dog Ear', artwork });
   }
+  growing = null;
+  coming = false;
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
   let url = media;
+  if (media.startsWith('read:')) {
+    const chapter = media.slice(5);
+    const rest = next.map((n) => n.slice(5));
+    // The one before goes quiet now, not when this one is ready.
+    coming = true;
+    audio.pause();
+    const whole = await kept(chapter);
+    if (mine !== turn) return;
+    if (whole) {
+      makeAhead(chapter, rest);
+      loadBlob(whole);
+    } else {
+      growing = make(chapter, rest);
+      growing.changed = () => { if (mine === turn) loadMade(); };
+      loadMade();
+    }
+    return;
+  }
   if (media.startsWith('file:')) {
     const blob = await files('readonly', (store) => store.get(media.slice(5))).catch(() => null);
     if (mine !== turn) return;
     if (!blob) { app.failed(); return; }
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    url = objectUrl = URL.createObjectURL(blob);
+    loadBlob(blob);
+    return;
   } else {
     // A secure page may not play from an insecure address; nearly every host answers both.
     url = media.replace(/^http:\/\//, 'https://');
   }
-  audio.src = url;
-  audio.defaultPlaybackRate = speed;
-  audio.playbackRate = speed;
-  audio.addEventListener('loadedmetadata', () => {
-    if (mine !== turn) return;
-    if (startAt > 0) audio.currentTime = startAt;
-    ready = true;
-  }, { once: true });
-  if (wanted) start();
+  load(url);
 }
 
-export function dg_resume() { wanted = true; start(); }
+export function dg_resume() {
+  wanted = true;
+  // Once it is there it starts by itself.
+  if (coming) { app.waiting(); loadMade(); } else start();
+}
 export function dg_pause() {
   wanted = false;
   if (audio.paused) app.paused();
   else audio.pause();
 }
-export function dg_seek(to) { if (ready) audio.currentTime = to; else startAt = to; }
+export function dg_seek(to) {
+  if (!ready) startAt = to;
+  else if (growing && to >= held) waitFor(to);
+  else audio.currentTime = to;
+}
 export function dg_speed(speed) { audio.defaultPlaybackRate = speed; audio.playbackRate = speed; }
 export function dg_stop() {
   turn += 1;
+  growing = null;
+  coming = false;
   ready = false;
   wanted = false;
   audio.pause();
@@ -151,7 +234,10 @@ function tellPlace() {
 
 function listen() {
   audio.addEventListener('timeupdate', () => {
-    if (ready && !audio.ended) app.time(audio.currentTime, audio.duration);
+    if (!ready || audio.ended) return;
+    // How long a chapter is isn't known until all of it is made.
+    const secs = !growing ? audio.duration : growing.done ? growing.secs : NaN;
+    app.time(audio.currentTime, secs);
   });
   audio.addEventListener('playing', () => { if (ready) { app.playing(); tellPlace(); } });
   audio.addEventListener('waiting', () => { if (ready) app.waiting(); });
@@ -159,7 +245,12 @@ function listen() {
   audio.addEventListener('ratechange', tellPlace);
   // The end of a track pauses too, and is told as its end.
   audio.addEventListener('pause', () => { if (ready && !audio.ended) app.paused(); });
-  audio.addEventListener('ended', () => { if (ready) { ready = false; app.ended(); } });
+  audio.addEventListener('ended', () => {
+    if (!ready) return;
+    if (growing && !(growing.done && held === growing.secs)) { waitFor(held); return; }
+    ready = false;
+    app.ended();
+  });
   audio.addEventListener('error', () => {
     if (!audio.getAttribute('src')) return;
     ready = false;

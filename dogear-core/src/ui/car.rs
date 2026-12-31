@@ -60,7 +60,8 @@ fn player(ui: &Ui, size: Size) -> Box<dyn Widget> {
             y -= 35.0;
         }
         let style = Style::new(&f.ui, 20.0, theme::TEXT_DIM);
-        let name = cut(ctx, style, &cover.title, room);
+        let second = s.readying().unwrap_or_else(|| cover.title.clone());
+        let name = cut(ctx, style, &second, room);
         draw_text(ctx, style, &name, x, y, Align::Left);
     })));
     if let Some(words) = state.notice() {

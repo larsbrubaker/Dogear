@@ -616,7 +616,11 @@ impl Widget for SeekBar {
 
 type Build = Box<dyn FnMut(Size) -> Box<dyn Widget>>;
 
-/// Builds its child for the size it has, again when the size or the version changes.
+/// A press lasting longer than this no longer holds up a rebuild, in case its end was never told.
+const LONGEST_TAP_MS: i64 = 1_000;
+
+/// Builds its child for the size it has, again when the size or the version changes. Not between
+/// a press and its release, though: the button pressed would be gone, and the tap with it.
 pub struct Fitted {
     bounds: Rect,
     children: Vec<Box<dyn Widget>>,
@@ -624,6 +628,8 @@ pub struct Fitted {
     version: Box<dyn Fn(Size) -> (u64, u64, u64)>,
     built: Option<(u64, u64, u64)>,
     build: Build,
+    now_ms: Box<dyn Fn() -> i64>,
+    pressed_ms: Option<i64>,
 }
 
 impl Fitted {
@@ -631,6 +637,7 @@ impl Fitted {
     pub fn new(
         version: impl Fn(Size) -> (u64, u64, u64) + 'static,
         build: impl FnMut(Size) -> Box<dyn Widget> + 'static,
+        now_ms: impl Fn() -> i64 + 'static,
     ) -> Self {
         Self {
             bounds: Rect::default(),
@@ -641,6 +648,8 @@ impl Fitted {
             version: Box::new(version),
             built: None,
             build: Box::new(build),
+            now_ms: Box::new(now_ms),
+            pressed_ms: None,
         }
     }
 }
@@ -649,7 +658,13 @@ impl Widget for Fitted {
     widget_common!("Fitted");
     fn layout(&mut self, available: Size) -> Size {
         let version = (self.version)(available);
-        if self.built != Some(version) {
+        let pressed = self
+            .pressed_ms
+            .is_some_and(|at| (self.now_ms)() - at < LONGEST_TAP_MS);
+        if self.built != Some(version) && pressed && !self.children.is_empty() {
+            // Look again once the press is over.
+            agg_gui::animation::request_draw();
+        } else if self.built != Some(version) {
             self.children = vec![(self.build)(available)];
             self.built = Some(version);
         }
@@ -660,6 +675,14 @@ impl Widget for Fitted {
         available
     }
     fn paint(&mut self, _ctx: &mut dyn DrawCtx) {}
+    fn preview_event(&mut self, event: &Event) -> EventResult {
+        match event {
+            Event::MouseDown { .. } => self.pressed_ms = Some((self.now_ms)()),
+            Event::MouseUp { .. } | Event::MouseCaptureLost => self.pressed_ms = None,
+            _ => {}
+        }
+        EventResult::Ignored
+    }
     fn on_event(&mut self, _event: &Event) -> EventResult {
         EventResult::Ignored
     }

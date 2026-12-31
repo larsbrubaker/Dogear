@@ -98,7 +98,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         books: Rc::default(),
         shown: Rc::default(),
     };
-    let s = state.clone();
+    let (s, clock) = (state.clone(), state.clone());
     Box::new(kit::Fitted::new(
         move |size| {
             // Lists don't depend on the height, and must not be rebuilt when a phone's keyboard
@@ -108,5 +108,6 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
             (s.version(), size.width as u64, height)
         },
         move |size| build_screen(&ui, size),
+        move || clock.now_ms(),
     ))
 }

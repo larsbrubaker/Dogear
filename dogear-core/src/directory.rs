@@ -88,6 +88,7 @@ fn found(
         art,
         source,
         speed: 1.0,
+        voice: String::new(),
         episodes: Vec::new(),
         refreshed_ms: 0,
     }

@@ -2,7 +2,7 @@
 # this crate supplies audio, fetching and storage. Natively it is an empty rlib.
 [package]
 name = "dogear-web"
-description = "WebAssembly (browser) shell for Dogear."
+description = "WebAssembly (browser) shell for Dog Ear."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -2,6 +2,7 @@
 web/node_modules
 web/dist
 web/public/pkg
+web/public/voice
 .DS_Store
 .idea/
 .vscode/

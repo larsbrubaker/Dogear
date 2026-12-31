@@ -25,6 +25,7 @@ fn show(id: &str, kind: Kind) -> Show {
         art: String::new(),
         source: Source::Feed,
         speed: 1.0,
+        voice: String::new(),
         episodes: (0..4).map(episode).collect(),
         refreshed_ms: NOW,
     }

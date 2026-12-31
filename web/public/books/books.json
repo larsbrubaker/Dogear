@@ -1,0 +1,715 @@
+{
+ "shows": [
+  {
+   "id": "monte-cristo",
+   "kind": "book",
+   "title": "The Count of Monte Cristo",
+   "author": "Alexandre Dumas",
+   "art": "books/monte-cristo/cover.jpg",
+   "episodes": [
+    {
+     "id": "001",
+     "title": "1. Marseilles—The Arrival",
+     "media": "read:monte-cristo/001",
+     "secs": 1079
+    },
+    {
+     "id": "002",
+     "title": "2. Father and Son",
+     "media": "read:monte-cristo/002",
+     "secs": 856
+    },
+    {
+     "id": "003",
+     "title": "3. The Catalans",
+     "media": "read:monte-cristo/003",
+     "secs": 1334
+    },
+    {
+     "id": "004",
+     "title": "4. Conspiracy",
+     "media": "read:monte-cristo/004",
+     "secs": 761
+    },
+    {
+     "id": "005",
+     "title": "5. The Marriage Feast",
+     "media": "read:monte-cristo/005",
+     "secs": 1899
+    },
+    {
+     "id": "006",
+     "title": "6. The Deputy Procureur du Roi",
+     "media": "read:monte-cristo/006",
+     "secs": 1440
+    },
+    {
+     "id": "007",
+     "title": "7. The Examination",
+     "media": "read:monte-cristo/007",
+     "secs": 1196
+    },
+    {
+     "id": "008",
+     "title": "8. The Château d’If",
+     "media": "read:monte-cristo/008",
+     "secs": 1094
+    },
+    {
+     "id": "009",
+     "title": "9. The Evening of the Betrothal",
+     "media": "read:monte-cristo/009",
+     "secs": 628
+    },
+    {
+     "id": "010",
+     "title": "10. The King’s Closet at the Tuileries",
+     "media": "read:monte-cristo/010",
+     "secs": 959
+    },
+    {
+     "id": "011",
+     "title": "11. The Corsican Ogre",
+     "media": "read:monte-cristo/011",
+     "secs": 1000
+    },
+    {
+     "id": "012",
+     "title": "12. Father and Son",
+     "media": "read:monte-cristo/012",
+     "secs": 876
+    },
+    {
+     "id": "013",
+     "title": "13. The Hundred Days",
+     "media": "read:monte-cristo/013",
+     "secs": 849
+    },
+    {
+     "id": "014",
+     "title": "14. The Two Prisoners",
+     "media": "read:monte-cristo/014",
+     "secs": 1070
+    },
+    {
+     "id": "015",
+     "title": "15. Number 34 and Number 27",
+     "media": "read:monte-cristo/015",
+     "secs": 1847
+    },
+    {
+     "id": "016",
+     "title": "16. A Learned Italian",
+     "media": "read:monte-cristo/016",
+     "secs": 1437
+    },
+    {
+     "id": "017",
+     "title": "17. The Abbé’s Chamber",
+     "media": "read:monte-cristo/017",
+     "secs": 2655
+    },
+    {
+     "id": "018",
+     "title": "18. The Treasure",
+     "media": "read:monte-cristo/018",
+     "secs": 1595
+    },
+    {
+     "id": "019",
+     "title": "19. The Third Attack",
+     "media": "read:monte-cristo/019",
+     "secs": 1347
+    },
+    {
+     "id": "020",
+     "title": "20. The Cemetery of the Château d’If",
+     "media": "read:monte-cristo/020",
+     "secs": 671
+    },
+    {
+     "id": "021",
+     "title": "21. The Island of Tiboulen",
+     "media": "read:monte-cristo/021",
+     "secs": 1277
+    },
+    {
+     "id": "022",
+     "title": "22. The Smugglers",
+     "media": "read:monte-cristo/022",
+     "secs": 1009
+    },
+    {
+     "id": "023",
+     "title": "23. The Island of Monte Cristo",
+     "media": "read:monte-cristo/023",
+     "secs": 1043
+    },
+    {
+     "id": "024",
+     "title": "24. The Secret Cave",
+     "media": "read:monte-cristo/024",
+     "secs": 1092
+    },
+    {
+     "id": "025",
+     "title": "25. The Unknown",
+     "media": "read:monte-cristo/025",
+     "secs": 1082
+    },
+    {
+     "id": "026",
+     "title": "26. The Pont du Gard Inn",
+     "media": "read:monte-cristo/026",
+     "secs": 1903
+    },
+    {
+     "id": "027",
+     "title": "27. The Story",
+     "media": "read:monte-cristo/027",
+     "secs": 1759
+    },
+    {
+     "id": "028",
+     "title": "28. The Prison Register",
+     "media": "read:monte-cristo/028",
+     "secs": 797
+    },
+    {
+     "id": "029",
+     "title": "29. The House of Morrel & Son",
+     "media": "read:monte-cristo/029",
+     "secs": 1482
+    },
+    {
+     "id": "030",
+     "title": "30. The Fifth of September",
+     "media": "read:monte-cristo/030",
+     "secs": 1931
+    },
+    {
+     "id": "031",
+     "title": "31. Italy: Sinbad the Sailor",
+     "media": "read:monte-cristo/031",
+     "secs": 2961
+    },
+    {
+     "id": "032",
+     "title": "32. The Waking",
+     "media": "read:monte-cristo/032",
+     "secs": 780
+    },
+    {
+     "id": "033",
+     "title": "33. Roman Bandits",
+     "media": "read:monte-cristo/033",
+     "secs": 3777
+    },
+    {
+     "id": "034",
+     "title": "34. The Colosseum",
+     "media": "read:monte-cristo/034",
+     "secs": 3709
+    },
+    {
+     "id": "035",
+     "title": "35. La Mazzolata",
+     "media": "read:monte-cristo/035",
+     "secs": 1821
+    },
+    {
+     "id": "036",
+     "title": "36. The Carnival at Rome",
+     "media": "read:monte-cristo/036",
+     "secs": 2187
+    },
+    {
+     "id": "037",
+     "title": "37. The Catacombs of Saint Sebastian",
+     "media": "read:monte-cristo/037",
+     "secs": 2051
+    },
+    {
+     "id": "038",
+     "title": "38. The Rendezvous",
+     "media": "read:monte-cristo/038",
+     "secs": 1059
+    },
+    {
+     "id": "039",
+     "title": "39. The Guests",
+     "media": "read:monte-cristo/039",
+     "secs": 941
+    },
+    {
+     "id": "040",
+     "title": "40. The Breakfast",
+     "media": "read:monte-cristo/040",
+     "secs": 2845
+    },
+    {
+     "id": "041",
+     "title": "41. The Presentation",
+     "media": "read:monte-cristo/041",
+     "secs": 1743
+    },
+    {
+     "id": "042",
+     "title": "42. Monsieur Bertuccio",
+     "media": "read:monte-cristo/042",
+     "secs": 546
+    },
+    {
+     "id": "043",
+     "title": "43. The House at Auteuil",
+     "media": "read:monte-cristo/043",
+     "secs": 809
+    },
+    {
+     "id": "044",
+     "title": "44. The Vendetta",
+     "media": "read:monte-cristo/044",
+     "secs": 2878
+    },
+    {
+     "id": "045",
+     "title": "45. The Rain of Blood",
+     "media": "read:monte-cristo/045",
+     "secs": 1836
+    },
+    {
+     "id": "046",
+     "title": "46. Unlimited Credit",
+     "media": "read:monte-cristo/046",
+     "secs": 1740
+    },
+    {
+     "id": "047",
+     "title": "47. The Dappled Grays",
+     "media": "read:monte-cristo/047",
+     "secs": 1774
+    },
+    {
+     "id": "048",
+     "title": "48. Ideology",
+     "media": "read:monte-cristo/048",
+     "secs": 1550
+    },
+    {
+     "id": "049",
+     "title": "49. Haydée",
+     "media": "read:monte-cristo/049",
+     "secs": 654
+    },
+    {
+     "id": "050",
+     "title": "50. The Morrel Family",
+     "media": "read:monte-cristo/050",
+     "secs": 1179
+    },
+    {
+     "id": "051",
+     "title": "51. Pyramus and Thisbe",
+     "media": "read:monte-cristo/051",
+     "secs": 1688
+    },
+    {
+     "id": "052",
+     "title": "52. Toxicology",
+     "media": "read:monte-cristo/052",
+     "secs": 2162
+    },
+    {
+     "id": "053",
+     "title": "53. Robert le Diable",
+     "media": "read:monte-cristo/053",
+     "secs": 2109
+    },
+    {
+     "id": "054",
+     "title": "54. A Flurry in Stocks",
+     "media": "read:monte-cristo/054",
+     "secs": 1402
+    },
+    {
+     "id": "055",
+     "title": "55. Major Cavalcanti",
+     "media": "read:monte-cristo/055",
+     "secs": 1210
+    },
+    {
+     "id": "056",
+     "title": "56. Andrea Cavalcanti",
+     "media": "read:monte-cristo/056",
+     "secs": 1504
+    },
+    {
+     "id": "057",
+     "title": "57. In the Lucern Patch",
+     "media": "read:monte-cristo/057",
+     "secs": 1515
+    },
+    {
+     "id": "058",
+     "title": "58. M. Noirtier de Villefort",
+     "media": "read:monte-cristo/058",
+     "secs": 1130
+    },
+    {
+     "id": "059",
+     "title": "59. The Will",
+     "media": "read:monte-cristo/059",
+     "secs": 1046
+    },
+    {
+     "id": "060",
+     "title": "60. The Telegraph",
+     "media": "read:monte-cristo/060",
+     "secs": 1244
+    },
+    {
+     "id": "061",
+     "title": "61. How a Gardener May Get Rid of the Dormice That Eat His Peaches",
+     "media": "read:monte-cristo/061",
+     "secs": 1043
+    },
+    {
+     "id": "062",
+     "title": "62. Ghosts",
+     "media": "read:monte-cristo/062",
+     "secs": 990
+    },
+    {
+     "id": "063",
+     "title": "63. The Dinner",
+     "media": "read:monte-cristo/063",
+     "secs": 1162
+    },
+    {
+     "id": "064",
+     "title": "64. The Beggar",
+     "media": "read:monte-cristo/064",
+     "secs": 1048
+    },
+    {
+     "id": "065",
+     "title": "65. A Conjugal Scene",
+     "media": "read:monte-cristo/065",
+     "secs": 1231
+    },
+    {
+     "id": "066",
+     "title": "66. Matrimonial Projects",
+     "media": "read:monte-cristo/066",
+     "secs": 1126
+    },
+    {
+     "id": "067",
+     "title": "67. The Office of the King’s Attorney",
+     "media": "read:monte-cristo/067",
+     "secs": 1456
+    },
+    {
+     "id": "068",
+     "title": "68. A Summer Ball",
+     "media": "read:monte-cristo/068",
+     "secs": 760
+    },
+    {
+     "id": "069",
+     "title": "69. The Inquiry",
+     "media": "read:monte-cristo/069",
+     "secs": 1068
+    },
+    {
+     "id": "070",
+     "title": "70. The Ball",
+     "media": "read:monte-cristo/070",
+     "secs": 1047
+    },
+    {
+     "id": "071",
+     "title": "71. Bread and Salt",
+     "media": "read:monte-cristo/071",
+     "secs": 457
+    },
+    {
+     "id": "072",
+     "title": "72. Madame de Saint-Méran",
+     "media": "read:monte-cristo/072",
+     "secs": 1428
+    },
+    {
+     "id": "073",
+     "title": "73. The Promise",
+     "media": "read:monte-cristo/073",
+     "secs": 3188
+    },
+    {
+     "id": "074",
+     "title": "74. The Villefort Family Vault",
+     "media": "read:monte-cristo/074",
+     "secs": 1084
+    },
+    {
+     "id": "075",
+     "title": "75. A Signed Statement",
+     "media": "read:monte-cristo/075",
+     "secs": 1288
+    },
+    {
+     "id": "076",
+     "title": "76. Progress of Cavalcanti the Younger",
+     "media": "read:monte-cristo/076",
+     "secs": 1165
+    },
+    {
+     "id": "077",
+     "title": "77. Haydée",
+     "media": "read:monte-cristo/077",
+     "secs": 2768
+    },
+    {
+     "id": "078",
+     "title": "78. We Hear from Yanina",
+     "media": "read:monte-cristo/078",
+     "secs": 2491
+    },
+    {
+     "id": "079",
+     "title": "79. The Lemonade",
+     "media": "read:monte-cristo/079",
+     "secs": 1381
+    },
+    {
+     "id": "080",
+     "title": "80. The Accusation",
+     "media": "read:monte-cristo/080",
+     "secs": 683
+    },
+    {
+     "id": "081",
+     "title": "81. The Room of the Retired Baker",
+     "media": "read:monte-cristo/081",
+     "secs": 1941
+    },
+    {
+     "id": "082",
+     "title": "82. The Burglary",
+     "media": "read:monte-cristo/082",
+     "secs": 1534
+    },
+    {
+     "id": "083",
+     "title": "83. The Hand of God",
+     "media": "read:monte-cristo/083",
+     "secs": 687
+    },
+    {
+     "id": "084",
+     "title": "84. Beauchamp",
+     "media": "read:monte-cristo/084",
+     "secs": 719
+    },
+    {
+     "id": "085",
+     "title": "85. The Journey",
+     "media": "read:monte-cristo/085",
+     "secs": 1177
+    },
+    {
+     "id": "086",
+     "title": "86. The Trial",
+     "media": "read:monte-cristo/086",
+     "secs": 1557
+    },
+    {
+     "id": "087",
+     "title": "87. The Challenge",
+     "media": "read:monte-cristo/087",
+     "secs": 763
+    },
+    {
+     "id": "088",
+     "title": "88. The Insult",
+     "media": "read:monte-cristo/088",
+     "secs": 1123
+    },
+    {
+     "id": "089",
+     "title": "89. The Night",
+     "media": "read:monte-cristo/089",
+     "secs": 1025
+    },
+    {
+     "id": "090",
+     "title": "90. The Meeting",
+     "media": "read:monte-cristo/090",
+     "secs": 1410
+    },
+    {
+     "id": "091",
+     "title": "91. Mother and Son",
+     "media": "read:monte-cristo/091",
+     "secs": 767
+    },
+    {
+     "id": "092",
+     "title": "92. The Suicide",
+     "media": "read:monte-cristo/092",
+     "secs": 1059
+    },
+    {
+     "id": "093",
+     "title": "93. Valentine",
+     "media": "read:monte-cristo/093",
+     "secs": 878
+    },
+    {
+     "id": "094",
+     "title": "94. Maximilian’s Avowal",
+     "media": "read:monte-cristo/094",
+     "secs": 1334
+    },
+    {
+     "id": "095",
+     "title": "95. Father and Daughter",
+     "media": "read:monte-cristo/095",
+     "secs": 1123
+    },
+    {
+     "id": "096",
+     "title": "96. The Contract",
+     "media": "read:monte-cristo/096",
+     "secs": 1274
+    },
+    {
+     "id": "097",
+     "title": "97. The Departure for Belgium",
+     "media": "read:monte-cristo/097",
+     "secs": 745
+    },
+    {
+     "id": "098",
+     "title": "98. The Bell and Bottle Tavern",
+     "media": "read:monte-cristo/098",
+     "secs": 1523
+    },
+    {
+     "id": "099",
+     "title": "99. The Law",
+     "media": "read:monte-cristo/099",
+     "secs": 1176
+    },
+    {
+     "id": "100",
+     "title": "100. The Apparition",
+     "media": "read:monte-cristo/100",
+     "secs": 837
+    },
+    {
+     "id": "101",
+     "title": "101. Locusta",
+     "media": "read:monte-cristo/101",
+     "secs": 657
+    },
+    {
+     "id": "102",
+     "title": "102. Valentine",
+     "media": "read:monte-cristo/102",
+     "secs": 687
+    },
+    {
+     "id": "103",
+     "title": "103. Maximilian",
+     "media": "read:monte-cristo/103",
+     "secs": 1026
+    },
+    {
+     "id": "104",
+     "title": "104. Danglars’ Signature",
+     "media": "read:monte-cristo/104",
+     "secs": 1211
+    },
+    {
+     "id": "105",
+     "title": "105. The Cemetery of Père-Lachaise",
+     "media": "read:monte-cristo/105",
+     "secs": 1538
+    },
+    {
+     "id": "106",
+     "title": "106. Dividing the Proceeds",
+     "media": "read:monte-cristo/106",
+     "secs": 1818
+    },
+    {
+     "id": "107",
+     "title": "107. The Lions’ Den",
+     "media": "read:monte-cristo/107",
+     "secs": 903
+    },
+    {
+     "id": "108",
+     "title": "108. The Judge",
+     "media": "read:monte-cristo/108",
+     "secs": 1177
+    },
+    {
+     "id": "109",
+     "title": "109. The Assizes",
+     "media": "read:monte-cristo/109",
+     "secs": 681
+    },
+    {
+     "id": "110",
+     "title": "110. The Indictment",
+     "media": "read:monte-cristo/110",
+     "secs": 889
+    },
+    {
+     "id": "111",
+     "title": "111. Expiation",
+     "media": "read:monte-cristo/111",
+     "secs": 1051
+    },
+    {
+     "id": "112",
+     "title": "112. The Departure",
+     "media": "read:monte-cristo/112",
+     "secs": 1781
+    },
+    {
+     "id": "113",
+     "title": "113. The Past",
+     "media": "read:monte-cristo/113",
+     "secs": 1453
+    },
+    {
+     "id": "114",
+     "title": "114. Peppino",
+     "media": "read:monte-cristo/114",
+     "secs": 1279
+    },
+    {
+     "id": "115",
+     "title": "115. Luigi Vampa’s Bill of Fare",
+     "media": "read:monte-cristo/115",
+     "secs": 740
+    },
+    {
+     "id": "116",
+     "title": "116. The Pardon",
+     "media": "read:monte-cristo/116",
+     "secs": 587
+    },
+    {
+     "id": "117",
+     "title": "117. The Fifth of October",
+     "media": "read:monte-cristo/117",
+     "secs": 1690
+    }
+   ]
+  }
+ ]
+}

@@ -26,6 +26,7 @@ fn show(id: &str, title: &str, author: &str, kind: Kind, episodes: &[&str]) -> S
         art: String::new(),
         source: Source::Feed,
         speed: 1.0,
+        voice: String::new(),
         episodes: episodes
             .iter()
             .enumerate()
@@ -215,6 +216,67 @@ fn tapping_what_you_were_in_the_middle_of_resumes_it() {
     let track = h.platform.last_track().expect("something plays");
     assert_eq!(track.title, "The Red-Headed League");
     assert_eq!(track.start, 1997.0);
+}
+
+/// The screen may be rebuilt at any time, once sound starts for one.
+#[test]
+fn a_change_between_press_and_release_does_not_lose_the_tap() {
+    let mut h = Harness::new(PHONE, sample());
+    h.state.play(&EpisodeRef::new("eng", "e1"));
+    h.frame();
+    let (x, y) = (PHONE.width / 2.0, PHONE.height - 28.0);
+    h.app.on_mouse_move(x, y);
+    h.app
+        .on_mouse_down(x, y, MouseButton::Left, Modifiers::default());
+    h.state.audio_playing();
+    h.frame();
+    h.app
+        .on_mouse_up(x, y, MouseButton::Left, Modifiers::default());
+    assert_eq!(h.state.screen(), Screen::Library);
+}
+
+/// What the page comes with is offered on Add, can be added there, and paints.
+#[test]
+fn shelves_paint_and_can_be_added_from() {
+    let shelf = |kind: &str, media: &str, id: &str, title: &str, about: &str| {
+        format!(
+            r#"{{"shows":[{{"id":"{id}","kind":"{kind}","title":"{title}","author":"{about}","episodes":[
+            {{"id":"1","title":"One","media":"{media}1","secs":1100}},{{"id":"2","title":"Two","media":"{media}2","secs":900}}]}}]}}"#
+        )
+    };
+    for size in [PHONE, SMALL, DESKTOP] {
+        let mut h = Harness::new(size, Library::default());
+        h.state.look_for_books();
+        h.state.look_for_music();
+        h.state.look_for_music();
+        let asked = h.platform.fetches.take();
+        assert_eq!(asked.len(), 2);
+        let book = shelf(
+            "book",
+            "read:mc/",
+            "mc",
+            "The Count of Monte Cristo",
+            "Alexandre Dumas",
+        );
+        let music = shelf(
+            "album",
+            "/m/",
+            "all",
+            "All our games' music",
+            "Great Friends Games",
+        );
+        h.state.fetched(asked[0].0, Fetched::Text(book));
+        h.state.fetched(asked[1].0, Fetched::Text(music));
+        h.state.open_tab(Screen::Add);
+        h.check("shelves");
+        h.tap(size.width / 2.0, 290.0);
+        assert_eq!(h.state.library().shows[0].kind, Kind::Book);
+        h.check("read-aloud");
+        h.state.follow(h.state.game_music().remove(0));
+        h.check("album");
+        h.state.open_tab(Screen::Library);
+        h.check("library-music");
+    }
 }
 
 #[test]

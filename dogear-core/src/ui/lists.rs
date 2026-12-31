@@ -16,9 +16,11 @@ use super::kit::{
 };
 use super::rows::{episode_row, heading, note, title, Buttons, Card};
 use super::Ui;
+use crate::dates::length;
 use crate::directory::Found;
 use crate::fonts::fa;
 use crate::model::{EpisodeRef, Kind, Show};
+use crate::shelf::{voice_of, VOICES};
 use crate::state::{Art, Keeping, Screen, Search, SearchList};
 use crate::theme;
 
@@ -182,7 +184,11 @@ pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
             "The shows and books you add are kept here.",
         ));
     }
-    for (kind, name) in [(Kind::Podcast, "Podcasts"), (Kind::Book, "Books and audio")] {
+    for (kind, name) in [
+        (Kind::Podcast, "Podcasts"),
+        (Kind::Book, "Books and audio"),
+        (Kind::Album, "Music"),
+    ] {
         let mut shows: Vec<&Show> = library.shows.iter().filter(|s| s.kind == kind).collect();
         if shows.is_empty() {
             continue;
@@ -249,10 +255,14 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
         .with_margin(BELOW),
     ));
 
+    if show.read_aloud().is_some() {
+        column = voices(ui, show, column);
+    }
     let count = show.episodes.len();
     let (name, one) = match show.kind {
         Kind::Podcast => ("Episodes", "episode"),
         Kind::Book => ("Parts", "part"),
+        Kind::Album => ("Tracks", "track"),
     };
     let heading_text = if count == 1 {
         format!("1 {one}")
@@ -277,13 +287,16 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     let reached = library
         .in_progress()
         .iter()
-        .find(|at| at.show == id && show.kind == Kind::Book)
+        .find(|at| at.show == id && show.kind.goes_on())
         .and_then(|at| show.episodes.iter().position(|e| e.id == at.episode))
         .unwrap_or(0);
     let shown = shown.max(reached + PAGE / 2);
+    let buttons = match show.kind {
+        Kind::Album => Buttons::Queue,
+        _ => Buttons::Both,
+    };
     for episode in show.episodes.iter().take(shown) {
-        if let Some(row) = episode_row(ui, &EpisodeRef::new(id, &episode.id), false, Buttons::Both)
-        {
+        if let Some(row) = episode_row(ui, &EpisodeRef::new(id, &episode.id), false, buttons) {
             column = column.add(row);
         }
     }
@@ -434,14 +447,74 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
     let search = state.search();
     if search != Search::default() {
         column = found(ui, &search, column);
+    } else {
+        for (name, shows) in [
+            ("Books this device reads to you", state.books_to_read()),
+            ("Music from our games", state.game_music()),
+        ] {
+            if !shows.is_empty() {
+                column = column.add(heading(fonts, name));
+            }
+            for show in &shows {
+                column = column.add(shelf_card(ui, show));
+            }
+        }
     }
     ui.page("add", width, column)
+}
+
+/// Something from a shelf, to add and open.
+fn shelf_card(ui: &Ui, show: &Show) -> Box<dyn Widget> {
+    let state = &ui.state;
+    let secs: f64 = show.episodes.iter().map(|e| e.secs).sum();
+    let about = match show.kind {
+        Kind::Album => format!("{} tracks \u{b7} {}", show.episodes.len(), length(secs)),
+        _ => format!(
+            "{} \u{b7} read aloud by this device \u{b7} {}",
+            length(secs),
+            show.author
+        ),
+    };
+    let followed = state.library().show(&show.id).is_some();
+    let icon = if followed { fa::CHECK } else { fa::PLUS };
+    let (s, picked) = (state.clone(), show.clone());
+    show_card(ui, show, about, icon, move || s.follow(picked.clone()))
+}
+
+/// Who reads the book, and what that takes.
+fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let now = voice_of(&show.voice);
+    // Three to a row: the men, then the women.
+    for three in VOICES.chunks(3) {
+        let mut row = FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_gap(8.0)
+            .with_margin(Insets::from_sides(0.0, 0.0, 6.0, 2.0));
+        for voice in three {
+            let (s, id) = (state.clone(), show.id.clone());
+            let pick = text_button(fonts, voice.name, voice == now, move || {
+                s.set_voice(&id, voice.id)
+            });
+            row = row.add_flex(Box::new(pick), 1.0);
+        }
+        column = column.add(Box::new(row));
+    }
+    column.add(note(
+        fonts,
+        &format!(
+            "{}: {}. This device does the reading. It gets the voice once, 65 MB, and keeps the \
+             chapter you are on and the next two, about 60 MB each.",
+            now.name, now.about
+        ),
+    ))
 }
 
 /// What a search found: podcasts or books, whichever was last looked at.
 fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
     let (state, fonts) = (&ui.state, &ui.fonts);
     let books = ui.books.get();
+    let read = state.books_to_read_named(&search.words);
     let mut tabs = FlexRow::new()
         .with_h_anchor(HAnchor::STRETCH)
         .with_gap(8.0)
@@ -451,7 +524,10 @@ fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
         ("Books", &search.books, true),
     ] {
         let label = match list {
-            SearchList::Found(shows) => format!("{name} ({})", shows.len()),
+            SearchList::Found(shows) => {
+                let more = if is_books { read.len() } else { 0 };
+                format!("{name} ({})", shows.len() + more)
+            }
             _ => name.into(),
         };
         let (s, chosen) = (state.clone(), Rc::clone(&ui.books));
@@ -463,6 +539,9 @@ fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
     }
     column = column.add(Box::new(tabs));
     let list = if books {
+        for show in &read {
+            column = column.add(shelf_card(ui, show));
+        }
         column = column.add(note(fonts, "Free recordings by LibriVox's volunteers."));
         &search.books
     } else {

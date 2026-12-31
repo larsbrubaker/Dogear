@@ -1,0 +1,180 @@
+// Reads books aloud on this device: takes a chapter's text and makes its sound, with Phonon
+// running in a worker, on the graphics chip where the browser lets it and otherwise on one
+// processor thread. page.js asks for it as `window.dogearReader` and plays what it makes.
+//
+// The voice is 65 MB, more than one file may be on the site, so it comes in parts
+// (scripts/get-voice.ts); joined, it is kept in the browser's Cache.
+
+import { PhononTTS } from "phonon-tts";
+
+declare const __VOICE_PARTS__: string[];
+
+const CACHE = "dogear-voice-1";
+const VOICES = ["spencer", "hugh", "miles", "maeve", "marlowe", "delia"];
+const RATE = 24000;
+/** Short paragraphs are read together: a word or two alone comes out badly. */
+const PASSAGE = 400;
+
+/** One chapter being read. `sound` grows, and `changed` is called each time it does. */
+export interface Reading {
+  sound: Blob[];
+  secs: number;
+  done: boolean;
+  failed: boolean;
+  changed: () => void;
+}
+
+const at = (path: string) => new URL(path, document.baseURI).href;
+
+async function get(url: string): Promise<Response> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`${answer.status}`);
+  return answer;
+}
+
+/** The voice's model, from the Cache or downloaded. */
+async function model(progress: (percent: number) => void): Promise<Blob> {
+  const key = at("voice/model.gguf");
+  const cache = await caches.open(CACHE).catch(() => null);
+  const kept = await cache?.match(key).catch(() => undefined);
+  if (kept) return kept.blob();
+  let had = 0;
+  const parts: Blob[] = [];
+  const total = 64_512_352;
+  for (const name of __VOICE_PARTS__) {
+    const answer = await get(at(`voice/${name}`));
+    const reader = answer.body?.getReader();
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pieces.push(value);
+      had += value.length;
+      progress(Math.min(99, Math.floor((had / total) * 100)));
+    }
+    parts.push(new Blob(pieces));
+  }
+  const whole = new Blob(parts);
+  if (whole.size !== total) throw new Error("the voice came incomplete");
+  // Without room to keep it, it is downloaded again next time.
+  await cache?.put(key, new Response(whole)).catch(() => {});
+  return whole;
+}
+
+let engine: Promise<PhononTTS> | null = null;
+let slow = false;
+
+async function start(file: Blob): Promise<PhononTTS> {
+  const weights = URL.createObjectURL(file);
+  try {
+    return await PhononTTS.load({
+      lang: "en",
+      // `auto` tries the graphics chip first; once that has failed, the processor.
+      device: slow ? "cpu" : "auto",
+      // The model is kept above, and the rest is small.
+      cache: false,
+      voices: [],
+      model: {
+        weights: { q8: weights },
+        tokenizer: at("voice/tokenizer.json"),
+        config: at("voice/config.json"),
+        voices: Object.fromEntries(VOICES.map((v) => [v, at(`voice/${v}.safetensors`)])),
+      },
+    });
+  } finally {
+    URL.revokeObjectURL(weights);
+  }
+}
+
+function stop(): void {
+  engine?.then((tts) => tts.dispose()).catch(() => {});
+  engine = null;
+}
+
+function passages(text: string): string[] {
+  const out: string[] = [];
+  for (const paragraph of text.trim().split(/\n\n+/)) {
+    const last = out.at(-1);
+    if (last !== undefined && last.length < PASSAGE) out[out.length - 1] = `${last}\n\n${paragraph}`;
+    else out.push(paragraph);
+  }
+  return out;
+}
+
+function samples(pcm: Float32Array): Int16Array<ArrayBuffer> {
+  const out = new Int16Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) out[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767;
+  return out;
+}
+
+/** The sound so far as a file the browser plays. */
+export function wav(sound: Blob[]): Blob {
+  const size = sound.reduce((sum, part) => sum + part.size, 0);
+  const head = new DataView(new ArrayBuffer(44));
+  const words = (where: number, text: string) => [...text].forEach((c, i) => head.setUint8(where + i, c.charCodeAt(0)));
+  words(0, "RIFF");
+  head.setUint32(4, 36 + size, true);
+  words(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, RATE, true);
+  head.setUint32(28, RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  words(36, "data");
+  head.setUint32(40, size, true);
+  return new Blob([head.buffer, ...sound], { type: "audio/wav" });
+}
+
+/**
+ * Read `media` (`<voice>/<book>/<chapter>`) into `into`. One at a time: page.js waits for each.
+ * Resolves when it is done, failed, or `signal` stops it.
+ */
+async function read(media: string, into: Reading, signal: AbortSignal, progress: (percent: number) => void): Promise<void> {
+  const [voice, ...place] = media.split("/");
+  try {
+    const text = await (await get(at(`books/${place.join("/")}.txt`))).text();
+    const all = passages(text);
+    // Where it got to, so that a second try goes on from there.
+    let next = 0;
+    for (let tries = 0; next < all.length && !signal.aborted; ) {
+      if (!engine) {
+        // Not reaching it says nothing about the graphics chip, so it isn't tried again here.
+        const file = await model(progress);
+        if (signal.aborted) return;
+        const starting = start(file);
+        engine = starting;
+        starting.catch(() => {
+          if (engine === starting) engine = null;
+        });
+      }
+      try {
+        const tts = await engine;
+        for (; next < all.length && !signal.aborted; next++) {
+          const pieces: Int16Array<ArrayBuffer>[] = [];
+          for await (const pcm of tts.stream(all[next], { voice, signal })) pieces.push(samples(pcm));
+          // A passage is kept whole or not at all, so every end is a pause.
+          if (signal.aborted) return;
+          const part = new Blob(pieces);
+          into.sound.push(part);
+          into.secs += part.size / 2 / RATE;
+          into.changed();
+        }
+      } catch (why) {
+        if (signal.aborted) return;
+        stop();
+        // The graphics chip can be taken away, or not be up to it.
+        slow = ++tries === 1;
+        if (!slow) throw why;
+      }
+    }
+    into.done = !signal.aborted;
+  } catch (why) {
+    console.warn("Dog Ear couldn't read aloud", why);
+    into.failed = !signal.aborted;
+  }
+  into.changed();
+}
+
+export const reader = { read, wav };

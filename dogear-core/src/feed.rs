@@ -45,6 +45,7 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
         art: String::new(),
         source: Source::Feed,
         speed: 1.0,
+        voice: String::new(),
         episodes: Vec::new(),
         refreshed_ms: now_ms,
     };

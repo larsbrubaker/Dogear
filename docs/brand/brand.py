@@ -1,4 +1,4 @@
-"""Dogear's pictures, modelled and rendered in Blender (5.3), into the current folder.
+"""Dog Ear's pictures, modelled and rendered in Blender (5.3), into the current folder.
 
     Blender -b -P brand.py -- <1 to 4> <draft | final | icon | mask | cut>
 

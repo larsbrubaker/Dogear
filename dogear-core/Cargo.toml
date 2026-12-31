@@ -1,6 +1,6 @@
 [package]
 name = "dogear-core"
-description = "Target-agnostic core of Dogear: library, feeds, playback rules and UI."
+description = "Target-agnostic core of Dog Ear: library, feeds, playback rules and UI."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

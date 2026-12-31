@@ -183,12 +183,21 @@ impl AppState {
             .current()
             .filter(|_| self.is_loaded() || self.is_playing());
         if let Some(at) = held.as_ref().filter(|_| self.is_playing()) {
-            if Library::is_removed_by(reply, &at.show) {
+            let library = self.library();
+            if Library::is_removed_by(reply, &at.show) || library.is_revoiced_by(reply, &at.show) {
                 account.recheck.set(true);
                 return false;
             }
         }
         let now = self.now_ms();
+        let read_aloud = |state: &Self| -> Vec<(String, String)> {
+            let library = state.library();
+            let books = library.shows.iter();
+            books
+                .filter_map(|s| Some((s.read_aloud()?.to_string(), s.voice.clone())))
+                .collect()
+        };
+        let books = read_aloud(self);
         let (taken, before, moved, left) = {
             let mut library = self.0.library.borrow_mut();
             library.note_changes(now);
@@ -203,7 +212,14 @@ impl AppState {
             library.note_changes(now);
             (taken, before, moved, library.unconfirmed())
         };
-        if held.is_some() && self.current() != held {
+        let still = read_aloud(self);
+        for (book, _) in &books {
+            if !still.iter().any(|(id, _)| id == book) {
+                self.0.platform.forget_reading(book);
+            }
+        }
+        // Another voice's sound has its places elsewhere.
+        if held.is_some() && (self.current() != held || still != books) {
             self.unload();
         }
         if taken.anything || moved {

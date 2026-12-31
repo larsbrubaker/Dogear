@@ -1,4 +1,4 @@
-# Dogear workspace: a podcast and audiobook player built on agg-gui (see CLAUDE.md).
+# Dog Ear workspace: a podcast and audiobook player built on agg-gui (see CLAUDE.md).
 #
 # - dogear-core (rlib)   everything testable: the library, feeds, the player's rules and the UI.
 # - dogear-web  (cdylib) the browser shell: audio, fetching, saved files, localStorage.

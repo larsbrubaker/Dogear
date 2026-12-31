@@ -1,10 +1,10 @@
-# Dogear: the plan
+# Dog Ear: the plan
 
 Written 31 December 2026, with the first prototype.
 
 ## Why
 
-YouTube Music is built around what else you could play. Dogear is built around what you are
+YouTube Music is built around what else you could play. Dog Ear is built around what you are
 playing. The first screen is the list of things you have started; the shows you follow come next;
 finding something new is a separate tab you visit when you want to.
 
@@ -49,7 +49,7 @@ hands-on review:
    bridge carries the library to the signed-in person's rows in D1. Details below.
 4. **Link the other copies.** GitHub Pages and a desktop app show a short code; you approve it on
    the site while signed in; that copy gets its own key, which you can take away. No password is
-   ever typed into Dogear.
+   ever typed into Dog Ear.
 5. **Your files everywhere.** Uploaded privately to R2, only for invited people, with a size limit
    each. This is the one step with a running cost.
 6. **A desktop app** in the Launcher. Needs its own streaming and speed change without the voice

@@ -69,11 +69,17 @@ struct Mark {
     value: Option<u64>,
 }
 
+/// Raise this with every new `Kind` or `Source`: an older build passed over the entries it couldn't
+/// read, and the newer one then asks for all of them again.
+const READS: u32 = 2;
+
 /// What the account is known to hold, and what it has not confirmed.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ledger {
     rev: i64,
+    /// The [`READS`] of the build that took these in.
+    reads: u32,
     known: HashMap<String, Mark>,
     pending: BTreeMap<String, Mark>,
     /// Episodes that arrived before their show.
@@ -84,6 +90,13 @@ pub struct Ledger {
 }
 
 impl Ledger {
+    /// Ask for everything again if the build that wrote this could read less.
+    pub(crate) fn read_by_this_build(&mut self) {
+        if self.reads != READS {
+            self.rev = 0;
+            self.reads = READS;
+        }
+    }
     pub(crate) fn arriving(&mut self) -> Option<&mut Library> {
         self.arriving.as_deref_mut()
     }
@@ -111,6 +124,8 @@ struct ShowValue {
     source: Source,
     #[serde(default = "crate::model::normal_speed")]
     speed: f64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    voice: String,
     /// Only for a show that has nowhere to read them from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     episodes: Vec<Episode>,
@@ -125,6 +140,7 @@ impl ShowValue {
             art: show.art.clone(),
             source: show.source.clone(),
             speed: show.speed,
+            voice: show.voice.clone(),
             episodes: match show.source {
                 Source::Fixed => show.episodes.clone(),
                 _ => Vec::new(),
@@ -162,7 +178,12 @@ fn tenths(secs: f64) -> i64 {
 
 fn show_mark(show: &Show) -> u64 {
     // What the person can change. The rest is as it was when the show was followed.
-    mark(&format!("{} {}", show.id, tenths(show.speed * 10.0)))
+    let kept = format!("{} {}", show.id, tenths(show.speed * 10.0));
+    if show.voice.is_empty() {
+        mark(&kept)
+    } else {
+        mark(&format!("{kept} {}", show.voice))
+    }
 }
 fn place_mark(place: &Progress) -> u64 {
     // Not when it was heard: pausing without having moved is not a change.
@@ -376,7 +397,10 @@ impl Library {
             Incoming::Show(..) | Incoming::Place(..) if self.mark_of(key) == value => {}
             Incoming::Show(id, Some(show)) => {
                 match self.show_mut(&id) {
-                    Some(ours) => ours.speed = show.speed,
+                    Some(ours) => {
+                        ours.speed = show.speed;
+                        ours.voice = show.voice;
+                    }
                     None => {
                         taken.shows = true;
                         self.shows.push(show);
@@ -411,6 +435,18 @@ impl Library {
     pub fn is_removed_by(reply: &Reply, show: &str) -> bool {
         let mut entries = reply.entries.iter();
         entries.any(|e| e.value.is_null() && e.key.strip_prefix("show:") == Some(show))
+    }
+
+    /// Whether an answer has `show` read by another voice.
+    pub fn is_revoiced_by(&self, reply: &Reply, show: &str) -> bool {
+        let Some(ours) = self.show(show) else {
+            return false;
+        };
+        let theirs = reply.entries.iter().filter_map(Incoming::read);
+        theirs.into_iter().any(|entry| match entry {
+            Incoming::Show(id, Some(theirs)) => id == show && theirs.voice != ours.voice,
+            _ => false,
+        })
     }
 
     /// Keep a guest's library with this account's, to be moved in by [`Library::settle_in`]. It
@@ -487,6 +523,7 @@ impl Incoming {
                 art: show.art,
                 source: show.source,
                 speed: show.speed,
+                voice: show.voice,
                 episodes: show.episodes,
                 refreshed_ms: 0,
             };
