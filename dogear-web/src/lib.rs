@@ -1,0 +1,191 @@
+//! # Browser shell for Dogear
+//!
+//! `agg-gui-web-shell` owns the canvas, the frame loop and input. `page.js` holds the audio
+//! element, the files kept in this browser (IndexedDB), and fetching; [`WebPlatform`] calls it,
+//! and it calls back through [`Calls`]. The library is one JSON blob in `localStorage`.
+//!
+//! `?car` in the address opens the car view, so a car can keep that as its bookmark.
+//!
+//! On native targets the crate is empty.
+
+#![cfg(target_arch = "wasm32")]
+
+use std::rc::Rc;
+
+use agg_gui_web_shell::agg_gui::App;
+use agg_gui_web_shell::{
+    start, LocalStorageSettings, RedrawPolicy, SettingsStore, WebShellConfig, WebShellControl,
+    WebShellError, WebShellHost,
+};
+use dogear_core::platform::{Fetched, PickedFile, Track};
+use dogear_core::{build_app, install_theme_and_fonts, AppState, Platform, APP_TITLE};
+use wasm_bindgen::prelude::*;
+
+const CANVAS_ID: &str = "dogear-canvas";
+/// The `localStorage` key of the saved library.
+const STORAGE_KEY: &str = "dogear.v1";
+
+#[wasm_bindgen(module = "/src/page.js")]
+extern "C" {
+    fn dg_start(calls: Calls);
+    fn dg_play(media: &str, from: f64, speed: f64, title: &str, show: &str, art: &str);
+    fn dg_resume();
+    fn dg_pause();
+    fn dg_seek(to: f64);
+    fn dg_speed(speed: f64);
+    fn dg_stop();
+    fn dg_fetch(ticket: f64, url: &str);
+    fn dg_art(url: &str);
+    fn dg_pick_files();
+    fn dg_delete_file(key: &str);
+    fn dg_asked_for_car() -> bool;
+}
+
+/// What the page tells the app.
+#[wasm_bindgen]
+pub struct Calls {
+    state: AppState,
+}
+
+#[wasm_bindgen]
+impl Calls {
+    pub fn time(&self, pos: f64, secs: f64) {
+        self.state.audio_time(pos, secs);
+    }
+    pub fn playing(&self) {
+        self.state.audio_playing();
+    }
+    pub fn waiting(&self) {
+        self.state.audio_waiting();
+    }
+    pub fn paused(&self) {
+        self.state.audio_paused();
+    }
+    pub fn ended(&self) {
+        self.state.audio_ended();
+    }
+    pub fn failed(&self) {
+        self.state.audio_failed();
+    }
+    /// A button on the lock screen, headphones or steering wheel.
+    pub fn media(&self, button: &str) {
+        match button {
+            "play" if !self.state.is_playing() => self.state.toggle(),
+            "pause" if self.state.is_playing() => self.state.toggle(),
+            "back" => self.state.skip_back(),
+            "forward" => self.state.skip_forward(),
+            _ => {}
+        }
+    }
+    pub fn seek(&self, to: f64) {
+        self.state.seek(to);
+    }
+    pub fn hidden(&self) {
+        self.state.page_hidden();
+    }
+    pub fn shown(&self) {
+        self.state.refresh_stale();
+    }
+    pub fn fetched(&self, ticket: f64, kind: &str, text: String) {
+        let answer = match kind {
+            "text" => Fetched::Text(text),
+            "audio" => Fetched::Audio,
+            _ => Fetched::Failed,
+        };
+        self.state.fetched(ticket as u64, answer);
+    }
+    pub fn art(&self, url: &str, rgba: Vec<u8>, width: u32, height: u32) {
+        self.state.art_loaded(url, rgba, width, height);
+    }
+    /// Keys and names, in turn.
+    pub fn files(&self, kept: Vec<String>) {
+        let files = kept.chunks_exact(2).map(|pair| PickedFile {
+            key: pair[0].clone(),
+            name: pair[1].clone(),
+        });
+        self.state.files_picked(files.collect());
+    }
+}
+
+struct WebPlatform {
+    storage: LocalStorageSettings,
+}
+
+impl Platform for WebPlatform {
+    fn now_ms(&self) -> i64 {
+        js_sys::Date::now() as i64
+    }
+    fn load(&self) -> Option<String> {
+        self.storage.load()
+    }
+    fn save(&self, library: &str) {
+        // Full or blocked storage (a private window) means this visit isn't kept.
+        let _ = self.storage.save(library);
+    }
+    fn fetch(&self, ticket: u64, url: &str) {
+        dg_fetch(ticket as f64, url);
+    }
+    fn load_art(&self, url: &str) {
+        dg_art(url);
+    }
+    fn play(&self, track: &Track) {
+        dg_play(
+            &track.media,
+            track.start,
+            track.speed,
+            &track.title,
+            &track.show,
+            &track.art,
+        );
+    }
+    fn resume(&self) {
+        dg_resume();
+    }
+    fn pause(&self) {
+        dg_pause();
+    }
+    fn seek(&self, pos: f64) {
+        dg_seek(pos);
+    }
+    fn set_speed(&self, speed: f64) {
+        dg_speed(speed);
+    }
+    fn stop(&self) {
+        dg_stop();
+    }
+    fn pick_files(&self) {
+        dg_pick_files();
+    }
+    fn delete_file(&self, key: &str) {
+        dg_delete_file(key);
+    }
+}
+
+struct Host;
+
+impl WebShellHost for Host {
+    fn on_idle(&mut self, _app: &mut App, _control: &mut WebShellControl<'_>) {}
+}
+
+#[wasm_bindgen(start)]
+pub fn main() -> Result<(), JsValue> {
+    let config = WebShellConfig::new(CANVAS_ID)
+        .with_app_name(APP_TITLE)
+        .with_device_label("dogear-web")
+        .with_redraw_policy(RedrawPolicy::Reactive);
+    start(config, |init| {
+        let fonts = install_theme_and_fonts(init.device_scale()).map_err(WebShellError::app)?;
+        let state = AppState::new(Rc::new(WebPlatform {
+            storage: LocalStorageSettings::new(STORAGE_KEY),
+        }));
+        if dg_asked_for_car() {
+            state.set_car_view(true);
+        }
+        dg_start(Calls {
+            state: state.clone(),
+        });
+        state.refresh_stale();
+        Ok((build_app(&state, &fonts), Host))
+    })
+    .map_err(|err| JsValue::from_str(&err.to_string()))
+}

@@ -1,0 +1,377 @@
+//! Home, the library, one show, and Add.
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use agg_gui::{
+    AccessExt, FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, TextField, VAnchor, Widget,
+};
+
+use super::kit::{
+    cut, draw_text, fill_round, icon_button, tappable, text_button, wrap, Align, Cover, Painted,
+    Style,
+};
+use super::rows::{episode_row, heading, note, title, Buttons, Card};
+use super::Ui;
+use crate::fonts::fa;
+use crate::model::{EpisodeRef, Kind, Show};
+use crate::state::{Screen, SearchList};
+use crate::theme;
+
+/// Episodes a show's page starts with, and how many more a tap brings.
+const PAGE: usize = 40;
+
+/// How many of each kind a search first shows.
+const FOUND: usize = 4;
+
+const BELOW: Insets = Insets {
+    left: 0.0,
+    right: 0.0,
+    top: 0.0,
+    bottom: 12.0,
+};
+
+/// Shows `count` of the list called `key`.
+fn more(ui: &Ui, key: String, count: usize) -> Box<dyn Widget> {
+    let (shown, state) = (Rc::clone(&ui.shown), ui.state.clone());
+    Box::new(text_button(&ui.fonts, "Show more", false, move || {
+        shown.borrow_mut().insert(key.clone(), count);
+        state.dismiss_notice();
+    }))
+}
+
+fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
+    match ui.state.notice() {
+        Some(words) => column.add(note(&ui.fonts, &words)),
+        None => column,
+    }
+}
+
+/// What you are in the middle of, your queue, and what is new from shows you chose.
+pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let s = state.clone();
+    let car = icon_button(
+        fonts,
+        48.0,
+        Some(theme::CARD),
+        || (fa::CAR, theme::TEXT),
+        "Car view",
+        move || s.set_car_view(true),
+    );
+    let top = FlexRow::new()
+        .with_h_anchor(HAnchor::STRETCH)
+        .add_flex(Box::new(title(fonts, "Continue")), 1.0)
+        .add(Box::new(car));
+    let mut column = notice(ui, FlexColumn::new().add(Box::new(top.with_margin(BELOW))));
+
+    let (started, queue, new) = {
+        let library = state.library();
+        let mut new = library.new_episodes(state.now_ms());
+        new.retain(|at| !library.queue.contains(at));
+        (library.in_progress(), library.queue.clone(), new)
+    };
+    if started.is_empty() {
+        let words = if state.library().shows.is_empty() {
+            "Add a podcast or an audiobook, and whatever you are in the middle of will wait for you here."
+        } else {
+            "Nothing started. Pick something below or from your library."
+        };
+        column = column.add(note(fonts, words));
+        if state.library().shows.is_empty() {
+            let s = state.clone();
+            column = column.add(Box::new(text_button(
+                fonts,
+                "Find something to listen to",
+                true,
+                move || s.open_tab(Screen::Add),
+            )));
+        }
+    }
+    let part =
+        |mut column: FlexColumn, name: Option<&str>, list: &[EpisodeRef], buttons: Buttons| {
+            let mut rows = list
+                .iter()
+                .filter_map(|at| episode_row(ui, at, true, buttons))
+                .peekable();
+            if let (Some(name), true) = (name, rows.peek().is_some()) {
+                column = column.add(heading(fonts, name));
+            }
+            rows.fold(column, |column, row| column.add(row))
+        };
+    column = part(column, None, &started, Buttons::Finish);
+    column = part(column, Some("Up next"), &queue, Buttons::Queue);
+    column = part(column, Some("New from your shows"), &new, Buttons::Queue);
+    ui.page("home", width, column)
+}
+
+fn show_card(
+    ui: &Ui,
+    show: &Show,
+    detail: String,
+    tail: char,
+    on_click: impl FnMut() + 'static,
+) -> Box<dyn Widget> {
+    let mut card = Card::new(&show.title, detail);
+    card.cover = Some(Cover::of(show));
+    card.tail = Some(tail);
+    Box::new(tappable(card.draw(ui), 16.0, &show.title, on_click).with_h_anchor(HAnchor::STRETCH))
+}
+
+/// Everything you follow, by name.
+pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
+    let mut column =
+        FlexColumn::new().add(Box::new(title(&ui.fonts, "Library").with_margin(BELOW)));
+    let library = ui.state.library();
+    if library.shows.is_empty() {
+        column = column.add(note(
+            &ui.fonts,
+            "The shows and books you add are kept here.",
+        ));
+    }
+    for (kind, name) in [(Kind::Podcast, "Podcasts"), (Kind::Book, "Books and audio")] {
+        let mut shows: Vec<&Show> = library.shows.iter().filter(|s| s.kind == kind).collect();
+        if shows.is_empty() {
+            continue;
+        }
+        shows.sort_by_key(|s| s.title.to_lowercase());
+        column = column.add(heading(&ui.fonts, name));
+        for show in shows {
+            let (state, id) = (ui.state.clone(), show.id.clone());
+            let open = move || state.open(Screen::Show(id.clone()));
+            column = column.add(show_card(
+                ui,
+                show,
+                show.author.clone(),
+                fa::CHEVRON_RIGHT,
+                open,
+            ));
+        }
+    }
+    drop(library);
+    ui.page("library", width, column)
+}
+
+/// One show: what it is, and its episodes.
+pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let s = state.clone();
+    let back = icon_button(
+        fonts,
+        44.0,
+        Some(theme::CARD),
+        || (fa::CHEVRON_LEFT, theme::TEXT),
+        "Back",
+        move || s.back(),
+    );
+    let back = back.with_h_anchor(HAnchor::LEFT).with_margin(BELOW);
+    let mut column = FlexColumn::new().add(Box::new(back));
+    let library = state.library();
+    let Some(show) = library.show(id) else {
+        return ui.page(
+            "missing",
+            width,
+            column.add(note(fonts, "This show is no longer in your library.")),
+        );
+    };
+
+    let (cover, s, f) = (Cover::of(show), state.clone(), fonts.clone());
+    column = column.add(Box::new(
+        Painted::new(132.0, move |ctx, size| {
+            let side = size.height;
+            cover.draw(ctx, &s, &f, Rect::new(0.0, 0.0, side, side), theme::BG);
+            let (x, room) = (side + 16.0, size.width - side - 16.0);
+            let style = Style::new(&f.bold, 21.0, theme::TEXT);
+            let lines = wrap(ctx, style, &cover.title, room, 3);
+            let mut y = size.height / 2.0 + (lines.len() as f64 * 26.0) / 2.0;
+            for line in &lines {
+                draw_text(ctx, style, line, x, y, Align::Left);
+                y -= 26.0;
+            }
+            let style = Style::new(&f.ui, 14.0, theme::TEXT_DIM);
+            let author = cut(ctx, style, &cover.author, room);
+            draw_text(ctx, style, &author, x, y, Align::Left);
+        })
+        .with_margin(BELOW),
+    ));
+
+    let count = show.episodes.len();
+    let (name, one) = match show.kind {
+        Kind::Podcast => ("Episodes", "episode"),
+        Kind::Book => ("Parts", "part"),
+    };
+    let heading_text = if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{name} ({count})")
+    };
+    let own_files = show.episodes.iter().any(|e| e.media.starts_with("file:"));
+    column = notice(ui, column);
+    if count == 0 {
+        let words = if state.is_refreshing(id) {
+            "Reading the list\u{2026}"
+        } else {
+            "No episodes yet."
+        };
+        column = column.add(note(fonts, words));
+    } else {
+        column = column.add(heading(fonts, &heading_text));
+    }
+
+    // Start at the part you have reached, not at chapter one, but keep the way back.
+    let shown = ui.shown.borrow().get(id).copied().unwrap_or(PAGE);
+    let reached = library
+        .in_progress()
+        .iter()
+        .find(|at| at.show == id && show.kind == Kind::Book)
+        .and_then(|at| show.episodes.iter().position(|e| e.id == at.episode))
+        .unwrap_or(0);
+    let shown = shown.max(reached + PAGE / 2);
+    for episode in show.episodes.iter().take(shown) {
+        if let Some(row) = episode_row(ui, &EpisodeRef::new(id, &episode.id), false, Buttons::Both)
+        {
+            column = column.add(row);
+        }
+    }
+    if count > shown {
+        column = column.add(more(ui, id.to_string(), shown + PAGE));
+    }
+
+    let (s, key) = (state.clone(), id.to_string());
+    let (words, warning) = if own_files {
+        (
+            "Remove, and delete these files",
+            "Tap again: deletes the files here",
+        )
+    } else {
+        (
+            "Remove from my library",
+            "Tap again: this forgets your place",
+        )
+    };
+    let sure = Rc::new(Cell::new(false));
+    let (asked, bold) = (Rc::clone(&sure), Arc::clone(&fonts.bold));
+    let remove = Painted::new(48.0, move |ctx, size| {
+        fill_round(
+            ctx,
+            Rect::new(0.0, 0.0, size.width, size.height),
+            14.0,
+            theme::CARD,
+        );
+        let (words, color) = if asked.get() {
+            (warning, theme::ACCENT)
+        } else {
+            (words, theme::TEXT_DIM)
+        };
+        draw_text(
+            ctx,
+            Style::new(&bold, 15.0, color),
+            words,
+            size.width / 2.0,
+            size.height / 2.0,
+            Align::Center,
+        );
+    })
+    .with_margin(Insets {
+        left: 0.0,
+        right: 0.0,
+        top: 28.0,
+        bottom: 0.0,
+    });
+    let remove = tappable(
+        remove,
+        14.0,
+        "Remove this show; needs two taps",
+        move || {
+            if sure.replace(true) {
+                s.unfollow(&key);
+            }
+        },
+    );
+    column = column.add(Box::new(remove));
+    drop(library);
+    ui.page(&format!("show {id}"), width, column)
+}
+
+/// Search, paste an address, or bring your own files.
+pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let s = state.clone();
+    let field = TextField::new(Arc::clone(&fonts.ui))
+        .with_font_size(16.0)
+        .with_padding(14.0)
+        .with_placeholder("Name, feed or audio address")
+        .with_text_cell(Rc::clone(&ui.words))
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_v_anchor(VAnchor::CENTER)
+        .with_min_size(Size::new(0.0, 48.0))
+        .on_enter(move |text| s.find(text))
+        .with_access_name("Search or address");
+    let (s, words) = (state.clone(), Rc::clone(&ui.words));
+    let go = icon_button(
+        fonts,
+        48.0,
+        Some(theme::ACCENT),
+        || (fa::SEARCH, theme::ON_ACCENT),
+        "Search",
+        move || {
+            let text = words.borrow().clone();
+            s.find(&text);
+        },
+    );
+    let row = FlexRow::new()
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_margin(BELOW)
+        .add_flex(Box::new(field), 1.0)
+        .add(Box::new(go));
+    let s = state.clone();
+    let files = text_button(
+        fonts,
+        &format!("{}   Add audio files from this device", fa::FOLDER),
+        false,
+        move || s.pick_files(),
+    );
+    let mut column = FlexColumn::new()
+        .add(Box::new(title(fonts, "Add").with_margin(BELOW)))
+        .add(Box::new(row))
+        .add(Box::new(files));
+    column = notice(ui, column);
+
+    let search = state.search();
+    for (name, list) in [
+        ("Podcasts", &search.podcasts),
+        ("Free audiobooks from LibriVox", &search.books),
+    ] {
+        if *list == SearchList::Empty {
+            continue;
+        }
+        column = column.add(heading(fonts, name));
+        match list {
+            SearchList::Looking => column = column.add(note(fonts, "Looking\u{2026}")),
+            SearchList::Failed => {
+                column = column.add(note(fonts, "Couldn't search here just now."))
+            }
+            SearchList::Found(shows) if shows.is_empty() => {
+                column = column.add(note(fonts, "Nothing by that name."))
+            }
+            SearchList::Found(shows) => {
+                // A few of each, so the second kind isn't buried under the first.
+                let key = format!("{name} {}", search.words);
+                let shown = ui.shown.borrow().get(&key).copied().unwrap_or(FOUND);
+                for show in shows.iter().take(shown) {
+                    let followed = state.library().show(&show.id).is_some();
+                    let icon = if followed { fa::CHECK } else { fa::PLUS };
+                    let (s, picked) = (state.clone(), show.clone());
+                    let open = move || s.follow(picked.clone());
+                    column = column.add(show_card(ui, show, show.author.clone(), icon, open));
+                }
+                if shows.len() > shown {
+                    column = column.add(more(ui, key, shows.len()));
+                }
+            }
+            SearchList::Empty => {}
+        }
+    }
+    ui.page("add", width, column)
+}

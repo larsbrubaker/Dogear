@@ -1,0 +1,109 @@
+//! The screens. The whole tree is built from the state for the size it has, and again when
+//! either changes; scroll positions live outside it, so a rebuild doesn't lose your place.
+//!
+//! - [`rows`]: the rows and headings lists are made of.
+//! - [`lists`]: home, the library, one show, and Add.
+//! - [`playing`]: the full player, and the bar and tabs under every other screen.
+//! - [`car`]: the car view, a few large targets and nothing else.
+
+pub mod car;
+pub mod kit;
+pub mod lists;
+pub mod playing;
+pub mod rows;
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use agg_gui::{FlexColumn, HAnchor, Insets, ScrollView, Size, VAnchor, Widget};
+
+use crate::fonts::Fonts;
+use crate::state::{AppState, Screen};
+use crate::theme;
+
+/// Widest a list grows on a large screen.
+const CONTENT_WIDTH: f64 = 720.0;
+
+/// What every screen builds with.
+#[derive(Clone)]
+pub struct Ui {
+    pub state: AppState,
+    pub fonts: Fonts,
+    scrolls: Rc<RefCell<HashMap<String, Rc<Cell<f64>>>>>,
+    /// The words in Add's box.
+    pub words: Rc<RefCell<String>>,
+    /// How much of a long list is shown, by its name, once more is asked for.
+    pub shown: Rc<RefCell<HashMap<String, usize>>>,
+}
+
+impl Ui {
+    /// `content` as a scrolling page that remembers where it was under `name`.
+    pub fn page(&self, name: &str, width: f64, content: FlexColumn) -> Box<dyn Widget> {
+        let offset = self
+            .scrolls
+            .borrow_mut()
+            .entry(name.into())
+            .or_default()
+            .clone();
+        let side = ((width - CONTENT_WIDTH) / 2.0).max(16.0);
+        let content = content
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_gap(0.0)
+            .with_inner_padding(Insets::from_sides(side, side, 20.0, 28.0));
+        Box::new(
+            ScrollView::new(Box::new(content))
+                .with_fade_color(theme::BG)
+                .horizontal(false)
+                .with_offset_cell(offset),
+        )
+    }
+}
+
+fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
+    if ui.state.car_view() {
+        return car::build(ui, size);
+    }
+    let screen = ui.state.screen();
+    if screen == Screen::Playing {
+        return playing::build(ui, size);
+    }
+    let page = match &screen {
+        Screen::Library => lists::library(ui, size.width),
+        Screen::Add => lists::add(ui, size.width),
+        Screen::Show(id) => lists::show(ui, id, size.width),
+        Screen::Home | Screen::Playing => lists::home(ui, size.width),
+    };
+    let mut column = FlexColumn::new()
+        .with_gap(0.0)
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_v_anchor(VAnchor::STRETCH)
+        .with_background(theme::BG)
+        .add_flex(page, 1.0);
+    if let Some(bar) = playing::bar(ui) {
+        column = column.add(bar);
+    }
+    Box::new(column.add(playing::tabs(ui, &screen)))
+}
+
+/// The root widget.
+pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
+    let ui = Ui {
+        state: state.clone(),
+        fonts: fonts.clone(),
+        scrolls: Rc::default(),
+        words: Rc::default(),
+        shown: Rc::default(),
+    };
+    let s = state.clone();
+    Box::new(kit::Fitted::new(
+        move |size| {
+            // Lists don't depend on the height, and must not be rebuilt when a phone's keyboard
+            // changes it: that would take the focus from the box being typed in.
+            let tall = s.car_view() || s.screen() == Screen::Playing;
+            let height = if tall { size.height as u64 } else { 0 };
+            (s.version(), size.width as u64, height)
+        },
+        move |size| build_screen(&ui, size),
+    ))
+}

@@ -1,0 +1,24 @@
+# The browser shell (wasm cdylib). agg-gui-web-shell owns the canvas, the frame loop and input;
+# this crate supplies audio, fetching and storage. Natively it is an empty rlib.
+[package]
+name = "dogear-web"
+description = "WebAssembly (browser) shell for Dogear."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+dogear-core = { path = "../dogear-core" }
+agg-gui-web-shell = { workspace = true }
+js-sys = "0.3"
+wasm-bindgen = "0.2"

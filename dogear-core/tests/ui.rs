@@ -1,0 +1,263 @@
+//! Headless UI tests: the real widget tree painted into a software framebuffer at the sizes it
+//! is used at, with taps sent through the `App` entry points the shell uses.
+//!
+//! `DOGEAR_SNAPSHOT_DIR=dir cargo test --test ui` also writes each screen there as a PNG.
+
+use std::rc::Rc;
+
+use agg_gui::{App, Framebuffer, GfxCtx, Modifiers, MouseButton, Size};
+use dogear_core::model::{Episode, EpisodeRef, Kind, Library, Progress, Show, Source};
+use dogear_core::platform::{Fetched, RecordingPlatform};
+use dogear_core::{build_app, install_theme_and_fonts, AppState, Screen};
+
+const NOW: i64 = 1_798_718_400_000;
+const PHONE: Size = Size::new(390.0, 844.0);
+const SMALL: Size = Size::new(320.0, 568.0);
+const DESKTOP: Size = Size::new(1280.0, 800.0);
+const CAR: Size = Size::new(1180.0, 760.0);
+const CAR_TALL: Size = Size::new(780.0, 1000.0);
+
+fn show(id: &str, title: &str, author: &str, kind: Kind, episodes: &[&str]) -> Show {
+    Show {
+        id: id.into(),
+        kind,
+        title: title.into(),
+        author: author.into(),
+        art: String::new(),
+        source: Source::Feed,
+        speed: 1.0,
+        episodes: episodes
+            .iter()
+            .enumerate()
+            .map(|(i, title)| Episode {
+                id: format!("e{i}"),
+                title: (*title).into(),
+                media: format!("https://e.com/{id}/{i}.mp3"),
+                secs: 2900.0 + 400.0 * i as f64,
+                published_ms: if kind == Kind::Book {
+                    0
+                } else {
+                    NOW - (i as i64 + 1) * 86_400_000
+                },
+            })
+            .collect(),
+        refreshed_ms: NOW,
+    }
+}
+
+fn sample() -> Library {
+    let mut lib = Library::default();
+    lib.add_show(show(
+        "sea",
+        "The Harbor Hour",
+        "Ann Lee",
+        Kind::Podcast,
+        &[
+            "Why the tide tables are wrong, and who fixes them",
+            "Fog",
+            "A lighthouse with no light",
+        ],
+    ));
+    lib.add_show(show(
+        "holmes",
+        "The Adventures of Sherlock Holmes",
+        "Sir Arthur Conan Doyle",
+        Kind::Book,
+        &[
+            "A Scandal in Bohemia",
+            "The Red-Headed League",
+            "A Case of Identity",
+        ],
+    ));
+    lib.add_show(show(
+        "eng",
+        "Small Engines",
+        "Workshop Radio",
+        Kind::Podcast,
+        &["Carburetors", "Two strokes or four"],
+    ));
+    let mut hear = |show: &str, i: usize, pos: f64, done: bool, ago: i64| {
+        let progress = Progress {
+            pos,
+            secs: 2900.0,
+            done,
+            at_ms: NOW - ago,
+        };
+        lib.set_progress(&EpisodeRef::new(show, &format!("e{i}")), progress);
+    };
+    hear("sea", 0, 1100.0, false, 1000);
+    hear("holmes", 0, 0.0, true, 90_000);
+    hear("holmes", 1, 2000.0, false, 80_000);
+    hear("eng", 1, 300.0, false, 900_000);
+    lib.queue = vec![EpisodeRef::new("eng", "e0")];
+    lib.current = Some(EpisodeRef::new("sea", "e0"));
+    lib
+}
+
+struct Harness {
+    state: AppState,
+    platform: Rc<RecordingPlatform>,
+    app: App,
+    size: Size,
+}
+
+impl Harness {
+    fn new(size: Size, library: Library) -> Self {
+        let fonts = install_theme_and_fonts(1.0).expect("bundled fonts load");
+        let platform = Rc::new(RecordingPlatform::default());
+        platform.now.set(NOW);
+        platform.saved.replace(Some(library.to_json()));
+        let state = AppState::new(platform.clone());
+        let app = build_app(&state, &fonts);
+        let mut h = Self {
+            state,
+            platform,
+            app,
+            size,
+        };
+        h.frame();
+        h
+    }
+
+    fn frame(&mut self) -> Vec<u8> {
+        self.app.layout(self.size);
+        let mut fb = Framebuffer::new(self.size.width as u32, self.size.height as u32);
+        let mut ctx = GfxCtx::new(&mut fb);
+        self.app.paint(&mut ctx);
+        drop(ctx);
+        fb.pixels_flipped()
+    }
+
+    /// Tap at a point measured from the top left.
+    fn tap(&mut self, x: f64, y: f64) {
+        self.app.on_mouse_move(x, y);
+        self.app
+            .on_mouse_down(x, y, MouseButton::Left, Modifiers::default());
+        self.app
+            .on_mouse_up(x, y, MouseButton::Left, Modifiers::default());
+        self.frame();
+    }
+
+    fn check(&mut self, name: &str) {
+        let pixels = self.frame();
+        let colours: std::collections::HashSet<_> = pixels
+            .chunks_exact(4)
+            .step_by(7)
+            .map(|p| [p[0] >> 3, p[1] >> 3, p[2] >> 3])
+            .collect();
+        assert!(colours.len() > 10, "{name} looks blank at {:?}", self.size);
+        if let Ok(dir) = std::env::var("DOGEAR_SNAPSHOT_DIR") {
+            let (w, h) = (self.size.width as u32, self.size.height as u32);
+            let png = agg_gui::encode_png_rgba_at_density(&pixels, w, h, 1).expect("encodes");
+            std::fs::write(format!("{dir}/{name}-{w}x{h}.png"), png).expect("writes");
+        }
+    }
+}
+
+#[test]
+fn every_screen_paints_at_every_size() {
+    for size in [PHONE, SMALL, DESKTOP] {
+        let mut h = Harness::new(size, sample());
+        h.check("home");
+        h.state.open_tab(Screen::Library);
+        h.check("library");
+        h.state.open(Screen::Show("holmes".into()));
+        h.check("show");
+        h.state.open(Screen::Playing);
+        h.check("playing");
+        h.state.open_tab(Screen::Add);
+        h.state.find("sherlock");
+        let asked = h.platform.fetches.take();
+        h.state.fetched(asked[1].0, Fetched::Text(r#"{"response":{"docs":[{"identifier":"a","title":"The Adventures of Sherlock Holmes","creator":"Sir Arthur Conan Doyle"}]}}"#.into()));
+        h.check("add");
+        Harness::new(size, Library::default()).check("empty");
+    }
+    for size in [CAR, CAR_TALL] {
+        let mut library = sample();
+        library.settings.car_view = true;
+        Harness::new(size, library).check("car");
+    }
+}
+
+#[test]
+fn tapping_what_you_were_in_the_middle_of_resumes_it() {
+    let mut h = Harness::new(PHONE, sample());
+    // The second row of Continue: the book.
+    h.tap(150.0, 20.0 + 60.0 + 92.0 + 42.0);
+    let track = h.platform.last_track().expect("something plays");
+    assert_eq!(track.title, "The Red-Headed League");
+    assert_eq!(track.start, 1997.0);
+}
+
+#[test]
+fn the_car_has_large_buttons_that_work() {
+    let mut library = sample();
+    library.settings.car_view = true;
+    let mut h = Harness::new(CAR, library);
+    // Somewhere in the lower middle of the player is the play button.
+    let mut played = false;
+    for y in (400..740).step_by(20) {
+        h.tap(28.0 + 1124.0 * 0.58 / 2.0 - 8.0, y as f64);
+        if h.platform.last_track().is_some() {
+            played = true;
+            break;
+        }
+    }
+    assert!(
+        played,
+        "no play button found where the car view should have one"
+    );
+}
+
+/// Nothing on any screen may bring the app down, whatever is playing. A state change made while
+/// the library is still being read does exactly that, and leaves the app dead until a reload.
+#[test]
+fn a_tap_anywhere_is_safe_while_something_plays() {
+    let screens = [
+        (PHONE, Some(Screen::Home)),
+        (PHONE, Some(Screen::Library)),
+        (PHONE, Some(Screen::Show("holmes".into()))),
+        (PHONE, Some(Screen::Playing)),
+        (PHONE, Some(Screen::Add)),
+        (CAR, None),
+    ];
+    let mut calls = Vec::new();
+    for (size, screen) in screens {
+        let mut h = Harness::new(size, sample());
+        for y in (12..size.height as usize).step_by(24) {
+            for x in (12..size.width as usize).step_by(24) {
+                // Back to the start of things, whatever the last tap did.
+                if h.state.library().shows.len() < 3 {
+                    h = Harness::new(size, sample());
+                }
+                h.state.set_car_view(screen.is_none());
+                if let Some(screen) = &screen {
+                    h.state.open(screen.clone());
+                }
+                h.state.play(&EpisodeRef::new("holmes", "e1"));
+                h.state.audio_playing();
+                h.state.audio_time(500.0, 2900.0);
+                h.app.layout(size);
+                h.app.on_mouse_move(x as f64, y as f64);
+                for down in [true, false] {
+                    let (x, y, left) = (x as f64, y as f64, MouseButton::Left);
+                    if down {
+                        h.app.on_mouse_down(x, y, left, Modifiers::default());
+                    } else {
+                        h.app.on_mouse_up(x, y, left, Modifiers::default());
+                    }
+                }
+                h.app.layout(size);
+                h.state.audio_time(501.0, 2900.0);
+                h.state.audio_paused();
+            }
+        }
+        calls.extend(h.platform.calls.take());
+    }
+    for name in ["seek", "pause", "speed"] {
+        assert!(
+            calls.iter().any(|call| call.contains(name)),
+            "no tap reached a button that asks for {name}"
+        );
+    }
+}

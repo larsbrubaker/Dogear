@@ -1,0 +1,43 @@
+# Dogear workspace: a podcast and audiobook player built on agg-gui (see CLAUDE.md).
+#
+# - dogear-core (rlib)   everything testable: the library, feeds, the player's rules and the UI.
+# - dogear-web  (cdylib) the browser shell: audio, fetching, saved files, localStorage.
+[workspace]
+resolver = "2"
+members = ["dogear-core", "dogear-web"]
+default-members = ["dogear-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Lars Brubaker"]
+license = "MIT"
+repository = "https://github.com/larsbrubaker/Dogear"
+homepage = "https://larsbrubaker.github.io/Dogear/"
+readme = "README.md"
+keywords = ["podcast", "audiobook", "player", "wasm", "agg-gui"]
+categories = ["gui", "wasm"]
+
+[workspace.dependencies]
+agg-gui = ">=0.11.0, <0.13.0"
+agg-gui-web-shell = { path = "../agg-gui/agg-gui-web-shell" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+quick-xml = "0.36"
+
+# The rust-apps superproject lays agg-gui out as a sibling; CI clones it the same way.
+[patch.crates-io]
+agg-gui = { path = "../agg-gui/agg-gui" }
+
+# agg-gui's rendering code is monomorphized into the calling crate, so members need opt-level 1.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

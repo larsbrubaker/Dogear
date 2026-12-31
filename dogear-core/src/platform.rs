@@ -1,0 +1,121 @@
+//! The seam to whatever runs the app. The core asks through [`Platform`]; answers come back as
+//! calls on `AppState` (`fetched`, `art_loaded`, `files_picked`, `audio_*`), from the page's own
+//! events, so they work while the page is hidden and nothing is being drawn.
+
+use std::cell::{Cell, RefCell};
+
+/// What the player is told to play.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Track {
+    /// A web address, or `file:<key>`.
+    pub media: String,
+    pub start: f64,
+    pub speed: f64,
+    /// For the lock screen and the car's own display.
+    pub title: String,
+    pub show: String,
+    pub art: String,
+}
+
+/// The answer to a [`Platform::fetch`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fetched {
+    Text(String),
+    /// The address is a sound file; it was not downloaded.
+    Audio,
+    Failed,
+}
+
+/// A file the person chose, already kept under `key`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PickedFile {
+    pub key: String,
+    pub name: String,
+}
+
+pub trait Platform {
+    fn now_ms(&self) -> i64;
+    fn load(&self) -> Option<String>;
+    fn save(&self, library: &str);
+
+    /// Read `url`, answering `AppState::fetched` with `ticket`.
+    fn fetch(&self, ticket: u64, url: &str);
+    /// Read a picture, answering `AppState::art_loaded` or `art_missing`.
+    fn load_art(&self, url: &str);
+
+    /// Load a track and start it.
+    fn play(&self, track: &Track);
+    fn resume(&self);
+    fn pause(&self);
+    fn seek(&self, pos: f64);
+    fn set_speed(&self, speed: f64);
+    /// Let go of the loaded track.
+    fn stop(&self);
+
+    /// Ask for sound files, answering `AppState::files_picked`.
+    fn pick_files(&self);
+    fn delete_file(&self, key: &str);
+}
+
+/// A platform that writes down what it was asked, for tests.
+#[derive(Default)]
+pub struct RecordingPlatform {
+    pub now: Cell<i64>,
+    pub saved: RefCell<Option<String>>,
+    pub fetches: RefCell<Vec<(u64, String)>>,
+    pub calls: RefCell<Vec<String>>,
+    pub tracks: RefCell<Vec<Track>>,
+}
+
+impl RecordingPlatform {
+    fn note(&self, call: impl Into<String>) {
+        self.calls.borrow_mut().push(call.into());
+    }
+    pub fn take_calls(&self) -> Vec<String> {
+        self.calls.take()
+    }
+    pub fn last_track(&self) -> Option<Track> {
+        self.tracks.borrow().last().cloned()
+    }
+}
+
+impl Platform for RecordingPlatform {
+    fn now_ms(&self) -> i64 {
+        self.now.get()
+    }
+    fn load(&self) -> Option<String> {
+        self.saved.borrow().clone()
+    }
+    fn save(&self, library: &str) {
+        self.saved.replace(Some(library.into()));
+    }
+    fn fetch(&self, ticket: u64, url: &str) {
+        self.fetches.borrow_mut().push((ticket, url.into()));
+    }
+    fn load_art(&self, _url: &str) {}
+    fn play(&self, track: &Track) {
+        self.note(format!("play {} at {}", track.media, track.start));
+        self.tracks.borrow_mut().push(track.clone());
+    }
+    fn resume(&self) {
+        self.note("resume");
+    }
+    fn pause(&self) {
+        self.note("pause");
+    }
+    fn seek(&self, pos: f64) {
+        self.note(format!("seek {pos}"));
+    }
+    fn set_speed(&self, speed: f64) {
+        self.note(format!("speed {speed}"));
+    }
+    fn stop(&self) {
+        self.note("stop");
+    }
+    fn pick_files(&self) {
+        self.note("pick");
+    }
+    fn delete_file(&self, key: &str) {
+        self.note(format!("delete {key}"));
+    }
+}
