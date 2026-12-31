@@ -674,14 +674,43 @@ fn what_is_paused_in_the_player_stays_what_is_shown_when_a_guests_library_moves_
 }
 
 #[test]
-fn a_guests_library_is_kept_until_the_accounts_copy_is_saved() {
+fn with_no_room_to_save_an_accounts_copy_a_guest_stays_a_guest() {
     let site = Site::new();
     let laptop = Device::new();
     laptop.state.follow(show("mine", Kind::Podcast));
     laptop.platform.full.set(true);
     laptop.open(&site, "ann");
-    let guest = laptop.platform.saved.borrow().clone().unwrap();
-    assert!(guest.contains("mine"));
+    assert_eq!(laptop.state.keeping(), Keeping::Guest);
+    let laptop = Device::reopened(laptop.platform);
+    assert_eq!(laptop.shows(), ["mine"], "nothing is lost");
+    laptop.platform.full.set(false);
+    laptop.open(&site, "ann");
+    assert!(site.holds("ann", "mine"));
+    laptop.state.site_ready();
+    laptop.answered(401);
+    laptop.open(&site, "bob");
+    assert!(!site.holds("bob", "mine"));
+}
+
+#[test]
+fn a_paused_show_removed_as_a_guests_library_moves_in_lets_go_of_its_sound() {
+    let site = Site::new();
+    let (phone, request) = back_in(&site);
+    let car = Device::new();
+    car.open(&site, "ann");
+    car.at(5).state.unfollow("pod");
+    car.settle(&site, "ann");
+    phone.state.play(&at("pod", 1));
+    phone.state.audio_playing();
+    phone.state.audio_paused();
+    phone.platform.take_calls();
+    // Asked for before the pause, answered after the removal.
+    phone.state.site_replied(&request, 0, "");
+    phone.at(6).open(&site, "ann");
+    assert!(!phone.shows().contains(&"pod".into()));
+    phone.state.toggle();
+    let track = phone.platform.last_track().unwrap();
+    assert_eq!(track.media, "https://e.com/mine/0.mp3");
 }
 
 #[test]

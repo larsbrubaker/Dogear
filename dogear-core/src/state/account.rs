@@ -66,18 +66,15 @@ pub(super) fn load(platform: &dyn Platform) -> (Library, Account) {
 
 impl Inner {
     /// Write the library down in this browser, noting what the account doesn't have yet.
-    /// Returns whether an account's copy was saved.
-    pub(super) fn save(&self) -> bool {
+    pub(super) fn save(&self) {
         match &*self.account.id.borrow() {
             Some(id) => {
                 let mut library = self.library.borrow_mut();
                 library.note_changes(self.platform.now_ms());
-                self.platform.save_account(id, &library.to_json())
+                // With no room for it, the account still gets the changes.
+                let _ = self.platform.save_account(id, &library.to_json());
             }
-            None => {
-                self.platform.save(&self.library.borrow().to_json());
-                false
-            }
+            None => self.platform.save(&self.library.borrow().to_json()),
         }
     }
 }
@@ -179,9 +176,8 @@ impl AppState {
                 account.recheck.set(true);
                 return false;
             }
-            self.switch_to(Some(&reply.account));
-            // Now ask for what this account's copy here lacks.
-            return true;
+            // Then ask for what this account's copy here lacks.
+            return self.switch_to(Some(&reply.account));
         }
         let held = self
             .current()
@@ -201,12 +197,15 @@ impl AppState {
             // Only once all of the account's is here can the guest's be fitted into it.
             let moved = !reply.more && library.settle_in();
             // The player holds this one, playing or paused: what is shown must be what sounds.
-            if let Some(at) = held.filter(|at| library.show(&at.show).is_some()) {
+            if let Some(at) = held.clone().filter(|at| library.show(&at.show).is_some()) {
                 library.current = Some(at);
             }
             library.note_changes(now);
             (taken, before, moved, library.unconfirmed())
         };
+        if held.is_some() && self.current() != held {
+            self.unload();
+        }
         if taken.anything || moved {
             self.follow_along(taken);
         }
@@ -247,38 +246,42 @@ impl AppState {
         }
     }
 
-    /// Show the copy of `id`, or the guest's.
-    fn switch_to(&self, id: Option<&str>) {
+    /// Show the copy of `id`, or the guest's. A guest's library goes along into the account's
+    /// copy; when this browser has no room to save that, nothing changes and this returns false.
+    fn switch_to(&self, id: Option<&str>) -> bool {
         self.keep_place();
         self.save();
-        self.unload();
-        let account = &self.0.account;
+        let (account, platform) = (&self.0.account, &self.0.platform);
         let was_guest = account.id.borrow().is_none();
-        let read = |json: Option<String>| json.and_then(|json| Library::from_json(&json));
-        let platform = &self.0.platform;
-        let next = match id {
+        let kept = match id {
             Some(id) => platform.load_account(id),
             None => platform.load(),
         };
-        let mut next = read(next).unwrap_or_default();
+        let kept = kept.and_then(|json| Library::from_json(&json));
+        let mut next = kept.unwrap_or_default();
         // The car view belongs to the screen, not to the person.
         next.settings = Settings {
             car_view: self.library().settings.car_view,
             ..next.settings
         };
-        let left = self.0.library.replace(next);
-        if was_guest {
-            self.0.library.borrow_mut().claim(left);
-        }
-        account.id.replace(id.map(str::to_string));
-        if self.0.save() && was_guest {
-            // Only now that the account's copy has it.
+        if let (Some(id), true) = (id, was_guest && !self.library().is_empty()) {
+            next.claim(self.library().clone());
+            // Emptied first, which makes the room, and put back if there still is none.
             platform.save(&Library::default().to_json());
+            if !platform.save_account(id, &next.to_json()) {
+                self.save();
+                return false;
+            }
         }
+        self.unload();
+        self.0.library.replace(next);
+        account.id.replace(id.map(str::to_string));
         platform.set_last_account(id);
+        self.save();
         self.show_saved_place();
         self.open_tab(super::Screen::Home);
         self.refresh_stale();
+        true
     }
 
     /// Nobody is signed in. The account's copy stays in this browser, with any changes it hasn't
