@@ -24,8 +24,8 @@ Audible and Libby books are copy-protected, so no other player can play them.
 
 ## Reading and listening
 
-Open a built-in classic and choose **Read** to start without loading a voice. Swipe or use
-**Prev** and **Next** to turn pages, and **A−** and **A+** to resize the text. The line below
+Open a built-in classic and choose **Read** to start without loading a voice. Swipe left or tap the right edge to go forward. Swipe right or tap the left edge to go back.
+**Prev** and **Next** also turn pages. Use **A−** and **A+** to resize the text. The line below
 the page shows the chapter, page within the chapter and progress through the whole book.
 
 **Read along** follows the narration and highlights the current passage. **Read to me** shows

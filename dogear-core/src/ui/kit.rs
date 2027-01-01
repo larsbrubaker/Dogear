@@ -366,6 +366,15 @@ impl Widget for Painted {
                     let dx = pos.x - x;
                     if dx.abs() > 44. && dx.abs() > (pos.y - y).abs() * 1.5 {
                         turn(dx < 0.);
+                    } else if dx.hypot(pos.y - y) <= 10. {
+                        // The central half is inert. Require both ends of a tap in
+                        // the same zone so a short drag never counts as a turn.
+                        let edge = self.bounds.width / 4.;
+                        if x < edge && pos.x < edge {
+                            turn(false)
+                        } else if x > 3. * edge && pos.x > 3. * edge {
+                            turn(true)
+                        }
                     }
                 }
             }

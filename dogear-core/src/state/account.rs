@@ -271,7 +271,14 @@ impl AppState {
             self.0.library.borrow_mut().current = latest;
         }
         self.show_saved_place();
-        self.move_to_place();
+        // A different narrator may reach this passage at a different time.
+        // Reopen paused speech at the incoming text anchor on the next play.
+        if taken.places && self.0.reader.cursor.get().is_some() {
+            self.unload();
+            self.show_saved_place();
+        } else {
+            self.move_to_place();
+        }
         if self.current().is_none() && self.screen() == super::Screen::Playing {
             self.back();
         }

@@ -177,6 +177,9 @@ struct PlaceValue {
     secs: f64,
     done: bool,
     heard: i64,
+    // Stable passage number and fraction within it. Older players send only time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cursor: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     episode: Option<Episode>,
 }
@@ -207,10 +210,13 @@ fn show_mark(show: &Show) -> u64 {
         mark(&format!("{kept} {}", show.voice))
     }
 }
-fn place_mark(place: &Progress) -> u64 {
+fn place_mark(place: &Progress, cursor: Option<f64>) -> u64 {
     // Not when it was heard: pausing without having moved is not a change.
     let (pos, secs) = (tenths(place.pos), tenths(place.secs));
-    mark(&format!("{pos} {secs} {}", place.done))
+    match cursor {
+        Some(c) => mark(&format!("{pos} {secs} {} {c:.6}", place.done)),
+        None => mark(&format!("{pos} {secs} {}", place.done)),
+    }
 }
 fn playlist_mark(list: &Playlist) -> u64 {
     mark(&format!("{}\n{}", list.name, queue_mark(&list.songs)))
@@ -248,7 +254,10 @@ impl Library {
         for (key, place) in self.progress.iter().filter(|(key, _)| !is_local(key)) {
             // One marked as not started is the same as none.
             if place.at_ms > 0 {
-                marks.insert(format!("place:{key}"), place_mark(place));
+                marks.insert(
+                    format!("place:{key}"),
+                    place_mark(place, self.place_cursor(key, place)),
+                );
             }
         }
         for list in &self.playlists {
@@ -273,8 +282,16 @@ impl Library {
         if let Some(id) = key.strip_prefix(PLAYLIST) {
             return self.playlist(id).map(playlist_mark);
         }
-        let place = self.progress.get(key.strip_prefix("place:")?);
-        place.filter(|place| place.at_ms > 0).map(place_mark)
+        let key = key.strip_prefix("place:")?;
+        let place = self.progress.get(key)?;
+        (place.at_ms > 0).then(|| place_mark(place, self.place_cursor(key, place)))
+    }
+
+    fn place_cursor(&self, key: &str, place: &Progress) -> Option<f64> {
+        self.cursors
+            .get(key)
+            .filter(|(stamp, _)| *stamp == place.at_ms && !place.done)
+            .map(|(_, c)| *c)
     }
 
     /// Note what has changed since the account last answered, as having changed at `now_ms`
@@ -328,6 +345,7 @@ impl Library {
             secs: progress.secs,
             done: progress.done,
             heard: progress.at_ms,
+            cursor: self.place_cursor(place, &progress),
             episode: None,
         };
         if !progress.done {
@@ -452,7 +470,11 @@ impl Library {
             Incoming::Show(id, None) => {
                 taken.anything |= self.remove_show(&id).is_some();
             }
-            Incoming::Place(place, Some((progress, episode))) => {
+            Incoming::Place(place, Some((progress, episode, cursor))) => {
+                self.cursors.remove(&place);
+                if let Some(c) = cursor {
+                    self.cursors.insert(place.clone(), (progress.at_ms, c));
+                }
                 self.progress.insert(place.clone(), progress);
                 if let Some(episode) = episode {
                     self.ledger.carried.insert(place, episode);
@@ -461,6 +483,7 @@ impl Library {
             }
             Incoming::Place(place, None) => {
                 self.progress.remove(&place);
+                self.cursors.remove(&place);
                 (taken.anything, taken.places) = (true, true);
             }
             Incoming::Playlist(id, list) => {
@@ -486,13 +509,20 @@ impl Library {
         for (key, mark) in &mut self.ledger.pending {
             let place = key.strip_prefix("place:");
             let ours = place.filter(|p| p.split_once('\n').is_some_and(|(of, _)| of == show));
-            if let Some(place) = ours.and_then(|place| self.progress.get_mut(place)) {
+            let Some(key) = ours else { continue };
+            if let Some(place) = self.progress.get_mut(key) {
                 place.pos *= longer;
                 place.secs *= longer;
                 // Newer than itself unmoved, which the account may be sending back right now.
                 *mark = Mark {
                     at: mark.at + 1,
-                    value: Some(place_mark(place)),
+                    value: Some(place_mark(
+                        place,
+                        self.cursors
+                            .get(key)
+                            .filter(|(stamp, _)| *stamp == place.at_ms && !place.done)
+                            .map(|(_, c)| *c),
+                    )),
                 };
             }
         }
@@ -548,6 +578,10 @@ impl Library {
                 .get(&key)
                 .is_none_or(|p| p.at_ms < place.at_ms)
             {
+                self.cursors.remove(&key);
+                if let Some(cursor) = guest.cursors.get(&key) {
+                    self.cursors.insert(key.clone(), *cursor);
+                }
                 self.progress.insert(key, place);
             }
         }
@@ -571,7 +605,7 @@ impl Library {
 /// An entry of the account's, read.
 enum Incoming {
     Show(String, Option<Show>),
-    Place(String, Option<(Progress, Option<Episode>)>),
+    Place(String, Option<(Progress, Option<Episode>, Option<f64>)>),
     Queue(Vec<EpisodeRef>),
     Playlist(String, Option<Playlist>),
 }
@@ -625,13 +659,24 @@ impl Incoming {
             done: value.done,
             at_ms: value.heard.max(1),
         };
-        Some(Self::Place(place.into(), Some((progress, value.episode))))
+        Some(Self::Place(
+            place.into(),
+            Some((
+                progress,
+                value.episode,
+                value
+                    .cursor
+                    .filter(|c| !progress.done && (0.0..1_000_000.).contains(c)),
+            )),
+        ))
     }
 
     fn mark(&self) -> Option<u64> {
         match self {
             Self::Show(_, show) => show.as_ref().map(show_mark),
-            Self::Place(_, place) => place.as_ref().map(|(progress, _)| place_mark(progress)),
+            Self::Place(_, place) => place
+                .as_ref()
+                .map(|(progress, _, c)| place_mark(progress, *c)),
             Self::Queue(queue) => Some(queue_mark(queue)),
             Self::Playlist(_, list) => list.as_ref().map(playlist_mark),
         }

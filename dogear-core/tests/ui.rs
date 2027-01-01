@@ -501,7 +501,23 @@ fn reader_cover_and_both_appearances() {
         );
         h.check(name);
     }
+    h.state.turn_page(0.);
+    h.frame();
     let pos = h.state.position();
+    h.tap(195., 400.);
+    assert_eq!(h.state.position(), pos);
+    h.tap(354., 400.);
+    let next = h.state.position();
+    assert!(next > pos);
+    h.tap(37., 400.);
+    assert_eq!(h.state.position(), pos);
+    h.app
+        .on_mouse_down(354., 400., MouseButton::Left, Modifiers::default());
+    h.app
+        .on_mouse_up(56., 400., MouseButton::Left, Modifiers::default());
+    h.frame();
+    assert_eq!(h.state.position(), next);
+    h.tap(37., 400.);
     h.tap(50., 160.);
     assert_eq!(h.state.screen(), Screen::Cover);
     h.check("cover");

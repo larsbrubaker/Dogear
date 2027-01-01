@@ -606,3 +606,30 @@ fn signing_out_is_offered_only_where_the_site_is_not_around_the_app() {
     guest.platform.own_address.set(true);
     assert!(!guest.state.can_sign_out(), "nobody is signed in");
 }
+
+#[test]
+fn guest_page_reaches_another_device_and_a_plain_seek_replaces_it() {
+    let site = Site::new();
+    let mac = Device::new();
+    let mut book = show("classic", Kind::Book);
+    book.episodes[1].media = "read:classic/001".into();
+    let at = at("classic", 1);
+    mac.state.follow(book);
+    mac.state.play(&at);
+    mac.state.narrated_time(123., 600., Some(4.25));
+    mac.state.audio_paused();
+    mac.at(2).open(&site, "ann");
+    let phone = Device::new();
+    phone.at(3).open(&site, "ann");
+    phone.state.toggle();
+    assert_eq!(phone.platform.last_track().unwrap().cursor, Some(4.25));
+    phone.state.seek(327.);
+    phone.state.audio_paused();
+    phone.settle(&site, "ann");
+    mac.at(4).open(&site, "ann");
+    assert_eq!(mac.state.position(), 327.);
+    let third = Device::new();
+    third.at(5).open(&site, "ann");
+    third.state.toggle();
+    assert_eq!(third.platform.last_track().unwrap().cursor, None);
+}
