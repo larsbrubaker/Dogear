@@ -37,6 +37,9 @@ pub struct Ui {
     pub books: Rc<Cell<bool>>,
     /// How much of a long list is shown, by its name, once more is asked for.
     pub shown: Rc<RefCell<HashMap<String, usize>>>,
+    /// The show whose removal was tapped once, and when. Here because the screen is rebuilt
+    /// every few seconds while something plays.
+    pub sure: Rc<RefCell<(String, i64)>>,
 }
 
 impl Ui {
@@ -97,6 +100,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         words: Rc::default(),
         books: Rc::default(),
         shown: Rc::default(),
+        sure: Rc::default(),
     };
     let (s, clock) = (state.clone(), state.clone());
     Box::new(kit::Fitted::new(

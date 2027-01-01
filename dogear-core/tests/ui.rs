@@ -235,6 +235,42 @@ fn a_change_between_press_and_release_does_not_lose_the_tap() {
     assert_eq!(h.state.screen(), Screen::Library);
 }
 
+/// Removing takes two taps, and the screen is rebuilt every few seconds while something plays.
+#[test]
+fn a_show_is_removed_by_two_taps_with_a_rebuild_between() {
+    let mut library = sample();
+    library.shows.retain(|s| s.kind == Kind::Book);
+    let id = library.shows[0].id.clone();
+    library.shows[0].episodes.truncate(1);
+    let mut h = Harness::new(Size::new(390.0, 1000.0), library);
+    h.state.open(Screen::Show(id.clone()));
+    h.frame();
+    let all: Vec<f64> = (300..900).step_by(20).map(f64::from).collect();
+    // Below the one chapter is the button, and nothing else.
+    let y = *all
+        .iter()
+        .rev()
+        .find(|y| {
+            h.platform.now.set(h.platform.now.get() + 60_000);
+            h.tap(195.0, **y);
+            h.tap(195.0, **y);
+            h.state.library().shows.is_empty()
+        })
+        .expect("a button that removes it");
+    let show = sample().shows.into_iter().find(|s| s.id == id).unwrap();
+    h.state.follow(Show {
+        episodes: show.episodes[..1].to_vec(),
+        ..show
+    });
+    h.frame();
+    h.tap(195.0, y);
+    h.state.look_for_books();
+    h.state.dismiss_notice();
+    h.frame();
+    h.tap(195.0, y);
+    assert!(h.state.library().shows.is_empty(), "the second tap counts");
+}
+
 /// What the page comes with is offered on Add, can be added there, and paints.
 #[test]
 fn shelves_paint_and_can_be_added_from() {

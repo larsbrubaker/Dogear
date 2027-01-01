@@ -27,6 +27,9 @@ use crate::theme;
 /// Episodes a show's page starts with, and how many more of a list a tap brings.
 const PAGE: usize = 40;
 
+/// How long the second tap that removes a show is waited for.
+const SURE_MS: i64 = 10_000;
+
 /// How many of each kind a search first shows.
 const FOUND: usize = 8;
 /// Names Add's box, to give it the keyboard back.
@@ -331,8 +334,14 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             "Tap again: this forgets your place",
         )
     };
-    let sure = Rc::new(Cell::new(false));
-    let (asked, bold) = (Rc::clone(&sure), Arc::clone(&fonts.bold));
+    let asked = {
+        let (sure, s, key) = (Rc::clone(&ui.sure), state.clone(), key.clone());
+        move || {
+            let sure = sure.borrow();
+            sure.0 == key && s.now_ms() - sure.1 < SURE_MS
+        }
+    };
+    let (sure, ask, bold) = (Rc::clone(&ui.sure), asked.clone(), Arc::clone(&fonts.bold));
     let remove = Painted::new(48.0, move |ctx, size| {
         fill_round(
             ctx,
@@ -340,7 +349,7 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             14.0,
             theme::CARD,
         );
-        let (words, color) = if asked.get() {
+        let (words, color) = if ask() {
             (warning, theme::ACCENT)
         } else {
             (words, theme::TEXT_DIM)
@@ -365,8 +374,11 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
         14.0,
         "Remove this show; needs two taps",
         move || {
-            if sure.replace(true) {
+            if asked() {
+                sure.take();
                 s.unfollow(&key);
+            } else {
+                sure.replace((key.clone(), s.now_ms()));
             }
         },
     );
