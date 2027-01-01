@@ -87,7 +87,7 @@ impl<'a> Style<'a> {
     }
 }
 
-fn width(ctx: &mut dyn DrawCtx, style: Style, text: &str) -> f64 {
+pub(super) fn width(ctx: &mut dyn DrawCtx, style: Style, text: &str) -> f64 {
     ctx.set_font(Arc::clone(style.font));
     ctx.set_font_size(style.size);
     ctx.measure_text(text).map_or(0.0, |m| m.width)

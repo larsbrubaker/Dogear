@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use agg_gui::{FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, VAnchor, Widget};
+use crate::AppState;
+use agg_gui::{DrawCtx, FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, VAnchor, Widget};
 
 use super::kit::{
     cut, draw_bar, draw_dog, draw_text, fill_round, icon_button, play_button, skip_button,
-    tappable, text_button, wrap, Align, Cover, Painted, SeekBar, Style,
+    tappable, text_button, width, wrap, Align, Cover, Painted, SeekBar, Style,
 };
 use super::lists::top;
 use super::rows::{episode_row, heading, note, Buttons};
@@ -23,6 +24,42 @@ fn margin(top: f64, bottom: f64) -> Insets {
         top,
         bottom,
     }
+}
+
+/// Temporarily replace the subtitle without moving the chapter or book scrubber.
+pub(super) fn draw_voice_download(
+    ctx: &mut dyn DrawCtx,
+    state: &AppState,
+    style: Style,
+    x: f64,
+    y: f64,
+    room: f64,
+) -> bool {
+    let Some(percent) = state.voice_download_percent() else {
+        return false;
+    };
+    let percent_width = width(ctx, style, "100%");
+    let label = if room >= 229. {
+        "Downloading voice"
+    } else {
+        "Voice"
+    };
+    let left = width(ctx, style, label) + 9.;
+    if room < left + percent_width + 35. {
+        return false;
+    }
+    draw_text(ctx, style, label, x, y, Align::Left);
+    let bar = Rect::new(x + left, y - 3., room - left - percent_width - 8., 6.);
+    draw_bar(ctx, bar, percent as f64 / 100.);
+    draw_text(
+        ctx,
+        Style::new(style.font, style.size, theme::accent()),
+        &format!("{percent}%"),
+        x + room,
+        y,
+        Align::Right,
+    );
+    true
 }
 
 /// The tabs along the bottom.
@@ -98,6 +135,9 @@ pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
         let text = cut(ctx, style, &title, room);
         draw_text(ctx, style, &text, x, 43.0, Align::Left);
         let style = Style::new(&fonts.ui, 12.5, theme::text_dim());
+        if draw_voice_download(ctx, &state, style, x, 23., room) {
+            return;
+        }
         let second = state.readying().unwrap_or_else(|| {
             if let Some((ch, book)) = state.book_line(state.position()) {
                 let pct = 100. * state.position() / state.duration().max(1.);
@@ -279,6 +319,10 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
                     y -= 25.0;
                 }
                 let style = Style::new(&f.ui, 14.0, theme::text_dim());
+                let room = size.width.min(340.);
+                if draw_voice_download(ctx, &now, style, (size.width - room) / 2., y, room) {
+                    return;
+                }
                 let name = now.readying().unwrap_or_else(|| name.clone());
                 let name = cut(ctx, style, &name, size.width);
                 draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);

@@ -177,31 +177,35 @@ const char *de_event(void) {
 
 // Native downloads use the same scoped library sign-in, with no cookie jar
 // or redirects. The credential and account generation stay on the main queue.
-void de_asset(NSString *file, void (^done)(NSInteger, NSData *)) {
-    if (!libraryAccess) { done(401,nil); return; }
+NSURLSessionDataTask *de_asset(NSString *file, void (^done)(NSInteger, NSData *)) {
+    if (!libraryAccess) { done(401,nil); return nil; }
     NSUInteger sent=generation;
     NSURL *url=[NSURL URLWithString:[site stringByAppendingFormat:@"/api/dogear-mac/%@",file]];
     NSMutableURLRequest *req=[NSMutableURLRequest requestWithURL:url];
     req.timeoutInterval=60;
     [req setValue:[@"Bearer " stringByAppendingString:libraryAccess] forHTTPHeaderField:@"Authorization"];
-    [[client dataTaskWithRequest:req completionHandler:^(NSData *data,NSURLResponse *response,NSError *error) {
+    NSURLSessionDataTask *task=[client dataTaskWithRequest:req completionHandler:^(NSData *data,NSURLResponse *response,NSError *error) {
         NSInteger status=error ? 0 : [(NSHTTPURLResponse *)response statusCode];
         if (sent!=generation) status=401;
         if (status==401 || status==403)
             failure(@"Connect to Great Friends Games in Library to download voices.");
         done(status,status==200 ? data : nil);
-    }] resume];
+    }];
+    [task resume];
+    return task;
 }
 
 // Called only by the synthesis thread. Never wait on the UI thread.
-int de_voice(const char *name, const char *destination) {
+int de_voice(const char *name, const char *destination, void *context,
+             int (*progress)(void *, uint64_t)) {
     @autoreleasepool {
         dispatch_semaphore_t ready=dispatch_semaphore_create(0);
         __block int result=0;
         NSString *file=[@"voice/" stringByAppendingString:@(name)];
         NSString *path=@(destination);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            de_asset(file, ^(NSInteger status, NSData *data) {
+        __block NSURLSessionDataTask *task;
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            task=de_asset(file, ^(NSInteger status, NSData *data) {
                 dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
                     result=(int)status;
                     if (status==200 && ![data writeToFile:path atomically:YES]) result=0;
@@ -209,7 +213,15 @@ int de_voice(const char *name, const char *destination) {
                 });
             });
         });
-        dispatch_semaphore_wait(ready, DISPATCH_TIME_FOREVER);
+        // The worker owns context only until this call returns. Poll on this
+        // thread so no asynchronous callback can outlive the Rust transfer.
+        while (dispatch_semaphore_wait(ready, dispatch_time(DISPATCH_TIME_NOW, 100*NSEC_PER_MSEC))) {
+            if (!progress(context, MAX(0, task.countOfBytesReceived))) {
+                [task cancel];
+                dispatch_semaphore_wait(ready, DISPATCH_TIME_FOREVER);
+                break;
+            }
+        }
         return result;
     }
 }

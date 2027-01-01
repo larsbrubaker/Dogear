@@ -7,7 +7,7 @@ use ptts::{
 };
 use sha2::{Digest, Sha256};
 use std::{
-    ffi::{c_char, CString},
+    ffi::{c_char, c_void, CString},
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -19,7 +19,12 @@ use std::{
 };
 
 extern "C" {
-    fn de_voice(name: *const c_char, destination: *const c_char) -> i32;
+    fn de_voice(
+        name: *const c_char,
+        destination: *const c_char,
+        context: *mut c_void,
+        progress: extern "C" fn(*mut c_void, u64) -> i32,
+    ) -> i32;
 }
 
 pub enum Message {
@@ -68,14 +73,61 @@ fn valid(file: &Path, hash: &str) -> bool {
     hex == hash
 }
 
-fn fetch(name: &str, dest: &Path) -> Result<()> {
-    let key = CString::new(name).map_err(|_| Message::Failed)?;
-    let path = CString::new(dest.as_os_str().as_encoded_bytes()).map_err(|_| Message::Failed)?;
-    match unsafe { de_voice(key.as_ptr(), path.as_ptr()) } {
-        200 => Ok(()),
-        401 | 403 => Err(Message::Login),
-        _ => Err(Message::Failed),
+// Byte counts for the pinned files in phonon.json. Like reader.ts, the
+// model comes in 24 MiB parts. Smaller voices reuse the cached model.
+const MODEL_BYTES: u64 = 64_512_352;
+
+struct Transfer<'a> {
+    work: &'a Work,
+    total: u64,
+    complete: u64,
+    last: u32,
+}
+
+impl Transfer<'_> {
+    fn report(&mut self, received: u64) {
+        let pct = ((self.complete + received).min(self.total) * 100 / self.total).min(99) as u32;
+        // Never hold up a download for a paused or hidden player.
+        if pct > self.last
+            && self
+                .work
+                .send
+                .try_send(Message::Progress(Some(pct)))
+                .is_ok()
+        {
+            self.last = pct;
+        }
     }
+    fn fetch(&mut self, name: &str, dest: &Path) -> Result<()> {
+        self.work.active()?;
+        let key = CString::new(name).map_err(|_| Message::Failed)?;
+        let path =
+            CString::new(dest.as_os_str().as_encoded_bytes()).map_err(|_| Message::Failed)?;
+        // de_voice calls progress synchronously on this thread only.
+        let code = unsafe {
+            de_voice(
+                key.as_ptr(),
+                path.as_ptr(),
+                std::ptr::from_mut(self).cast(),
+                progress,
+            )
+        };
+        match code {
+            200 => {
+                self.complete += fs::metadata(dest).map_err(|_| Message::Failed)?.len();
+                self.report(0);
+                Ok(())
+            }
+            401 | 403 => Err(Message::Login),
+            _ => Err(Message::Failed),
+        }
+    }
+}
+extern "C" fn progress(context: *mut c_void, received: u64) -> i32 {
+    // SAFETY: the context is exclusively borrowed for the blocking call above.
+    let transfer = unsafe { &mut *context.cast::<Transfer<'_>>() };
+    transfer.report(received);
+    i32::from(transfer.work.active().is_ok())
 }
 
 struct Work {
@@ -102,27 +154,44 @@ impl Work {
         fs::create_dir_all(&self.root).map_err(|_| Message::Failed)?;
         let tmp = self.root.join(format!("download-{}", std::process::id()));
         let part = tmp.with_extension("part");
-        for name in ["config.json", "tokenizer.json", &speaker, "model.gguf"] {
+        let mut missing = Vec::new();
+        let mut total = 0;
+        for (name, size) in [
+            ("config.json", 4634),
+            ("tokenizer.json", 277_967),
+            (speaker.as_str(), 256_136),
+            ("model.gguf", MODEL_BYTES),
+        ] {
             self.active()?;
             let hash = hashes[name].as_str().ok_or(Message::Failed)?;
             let dest = self.root.join(name);
-            if valid(&dest, hash) {
-                continue;
+            if !valid(&dest, hash) {
+                total += size;
+                missing.push((name, dest, hash));
             }
+        }
+        let mut transfer = Transfer {
+            work: self,
+            total,
+            complete: 0,
+            last: 0,
+        };
+        if total > 0 {
             self.send(Message::Progress(Some(0)))?;
+        }
+        for (name, dest, hash) in missing {
             let outcome = (|| {
                 if name == "model.gguf" {
                     let mut file = fs::File::create(&tmp).map_err(|_| Message::Failed)?;
                     for i in 0..3 {
                         self.active()?;
-                        fetch(&format!("{name}.{i}"), &part)?;
+                        transfer.fetch(&format!("{name}.{i}"), &part)?;
                         let mut data = fs::File::open(&part).map_err(|_| Message::Failed)?;
                         io::copy(&mut data, &mut file).map_err(|_| Message::Failed)?;
-                        self.send(Message::Progress(Some(((i + 1) * 37).min(99))))?;
                     }
                     file.flush().map_err(|_| Message::Failed)?;
                 } else {
-                    fetch(name, &tmp)?;
+                    transfer.fetch(name, &tmp)?;
                 }
                 if !valid(&tmp, hash) {
                     return Err(Message::Failed);
@@ -132,6 +201,9 @@ impl Work {
             let _ = fs::remove_file(&part);
             let _ = fs::remove_file(&tmp);
             outcome?;
+        }
+        if total > 0 {
+            self.send(Message::Progress(Some(100)))?;
         }
         self.send(Message::Progress(None))?;
         let checkpoint = Checkpoint::locate(
@@ -226,4 +298,42 @@ fn render_cached_speakers() {
         println!("{}: {} bytes in {:?}", voice.id, wav.len(), now.elapsed());
         assert!(matches!(job.messages.recv(), Ok(Message::End)));
     }
+}
+
+#[test]
+fn progress_counts_partial_files_across_the_model_and_for_one_voice() {
+    let (send, recv) = sync_channel(2);
+    let work = Work {
+        root: PathBuf::new(),
+        voice: String::new(),
+        send,
+        stop: Arc::new(AtomicBool::new(false)),
+    };
+    let mut transfer = Transfer {
+        work: &work,
+        total: MODEL_BYTES,
+        complete: 0,
+        last: 0,
+    };
+    for (complete, received, expected) in [
+        (0, 6_000_000, 9),
+        (0, 16_000_000, 24),
+        (25_165_824, 0, 39),
+        (25_165_824, 10_000_000, 54),
+        (50_331_648, 14_180_704, 99),
+    ] {
+        transfer.complete = complete;
+        transfer.report(received);
+        assert!(matches!(recv.try_recv(),Ok(Message::Progress(Some(n))) if n==expected));
+    }
+    let mut voice = Transfer {
+        work: &work,
+        total: 256_136,
+        complete: 0,
+        last: 0,
+    };
+    voice.report(128_068);
+    voice.report(128_069);
+    assert!(matches!(recv.try_recv(), Ok(Message::Progress(Some(50)))));
+    assert!(recv.try_recv().is_err());
 }

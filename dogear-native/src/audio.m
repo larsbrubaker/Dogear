@@ -3,7 +3,7 @@
 #import <AppKit/AppKit.h>
 #import <AVFoundation/AVFoundation.h>
 
-extern void de_asset(NSString *, void (^)(NSInteger,NSData *));
+extern NSURLSessionDataTask *de_asset(NSString *, void (^)(NSInteger,NSData *));
 static AVAudioPlayer *reading, *sample;
 static NSUInteger preview;
 static BOOL loading, sampling;

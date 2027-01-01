@@ -437,6 +437,9 @@ fn book_modes_paint_and_turn_pages() {
         }
         h.tap(size.width / 2., 100.);
         assert_eq!(h.state.book_mode(), BookMode::Along);
+        h.state.audio_readying(Some(47));
+        h.check("voice-download");
+        h.state.audio_playing();
         h.state.narrated_time(400., 2900., Some(1.25));
         h.check("along");
         h.state.set_book_mode(BookMode::Listen);

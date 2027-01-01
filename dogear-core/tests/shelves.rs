@@ -89,6 +89,11 @@ fn what_getting_the_voice_says_goes_once_it_reads() {
     assert_eq!(state.readying(), None);
     state.audio_readying(Some(40));
     assert!(state.readying().unwrap().contains("40%"));
+    assert_eq!(state.voice_download_percent(), Some(40));
+    state.audio_readying(Some(100));
+    assert_eq!(state.voice_download_percent(), Some(100));
+    state.audio_readying(None);
+    assert_eq!(state.voice_download_percent(), None);
     heard(&state, &platform, 1.0, 1000.0);
     assert_eq!(state.readying(), None);
 }

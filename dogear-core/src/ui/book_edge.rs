@@ -1,6 +1,7 @@
 //! A strip of page edges. The chapter cuts and the reader's ribbon use the same scale as
 //! hit testing. Dragging borrows the reader's page for a preview without touching playback.
 use super::kit::{cut, draw_text, fill_round, tappable, Align, Cover, Painted, Style};
+use super::playing::draw_voice_download;
 use super::Ui;
 use crate::{state::BookMap, theme, AppState, Screen};
 use agg_gui::{
@@ -81,6 +82,9 @@ pub fn header(ui: &Ui, cover: Cover, browse: Browse, thumbnail: bool) -> Box<dyn
                 theme::text_dim()
             },
         );
+        if held.is_none() && draw_voice_download(ctx, &state, style, 0., 9., size.width) {
+            return;
+        }
         let label = cut(ctx, style, &subtitle, size.width);
         draw_text(ctx, style, &label, 0., 9., Align::Left);
     });

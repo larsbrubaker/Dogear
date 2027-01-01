@@ -177,13 +177,20 @@ impl AppState {
     /// The page is getting sound ready: the voice is this many percent downloaded, or, with
     /// `None`, it has begun to read. Only what is painted changes, so nothing is rebuilt.
     pub fn audio_readying(&self, percent: Option<u32>) {
-        let readying = percent.map_or(Readying::Reading, Readying::Voice);
+        let readying = percent.map_or(Readying::Reading, |n| Readying::Voice(n.min(100)));
         self.0.shelves.readying.set(Some(readying));
         request_draw();
     }
     pub(super) fn readied(&self) {
         self.0.shelves.readying.set(None);
     }
+    pub fn voice_download_percent(&self) -> Option<u32> {
+        match self.0.shelves.readying.get() {
+            Some(Readying::Voice(n)) if self.is_waiting() => Some(n),
+            _ => None,
+        }
+    }
+
     /// What to say in place of the show's name while there is no sound yet.
     pub fn readying(&self) -> Option<String> {
         let readying = self
