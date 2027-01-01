@@ -60,6 +60,10 @@ pub trait Platform {
     /// site is known to be there to answer.
     fn send_sync(&self, request: &str) -> bool;
     fn open_sign_in(&self);
+    /// Whether the app is where you sign out of it: not on a site, whose own pages have that.
+    fn can_sign_out(&self) -> bool;
+    /// Ends the sign-in and starts the page again.
+    fn sign_out(&self);
 
     /// Read `url`, answering `AppState::fetched` with `ticket`.
     fn fetch(&self, ticket: u64, url: &str);
@@ -100,6 +104,8 @@ pub struct RecordingPlatform {
     pub full: Cell<bool>,
     /// Whether it is on a site with accounts.
     pub site: Cell<bool>,
+    /// Whether signing out is the app's to offer.
+    pub own_address: Cell<bool>,
     /// What was sent there.
     pub sent: RefCell<Vec<String>>,
 }
@@ -156,6 +162,12 @@ impl Platform for RecordingPlatform {
     }
     fn open_sign_in(&self) {
         self.note("sign in");
+    }
+    fn can_sign_out(&self) -> bool {
+        self.own_address.get()
+    }
+    fn sign_out(&self) {
+        self.note("sign out");
     }
     fn fetch(&self, ticket: u64, url: &str) {
         self.fetches.borrow_mut().push((ticket, url.into()));

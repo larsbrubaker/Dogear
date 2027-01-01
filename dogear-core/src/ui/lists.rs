@@ -110,7 +110,7 @@ fn small_sign(ui: &Ui) -> Painted {
 /// Where the library is kept, on a site with accounts; elsewhere, nothing.
 pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    match state.keeping() {
+    let column = match state.keeping() {
         Keeping::Browser => column,
         Keeping::Guest => {
             let s = state.clone();
@@ -132,7 +132,14 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
             fonts,
             "Kept in your Great Friends Games account. Files you add from a device stay on it.",
         )),
+    };
+    if !state.can_sign_out() {
+        return column;
     }
+    let s = state.clone();
+    column.add(Box::new(text_button(fonts, "Sign out", false, move || {
+        s.sign_out()
+    })))
 }
 
 /// What you are in the middle of, your queue, and what is new from shows you chose.

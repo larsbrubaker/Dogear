@@ -588,3 +588,21 @@ fn a_guests_long_podcast_is_cut_in_the_accounts_copy_too() {
     let size = laptop.platform.accounts.borrow()["ann"].len();
     assert!(size < 60_000, "{size} bytes");
 }
+
+#[test]
+fn signing_out_is_offered_only_where_the_site_is_not_around_the_app() {
+    let site = Site::new();
+    let phone = phone(&site);
+    assert!(!phone.state.can_sign_out(), "the site's menu has it");
+    phone.platform.own_address.set(true);
+    assert!(phone.state.can_sign_out());
+    phone.listen(&at("book", 1), 250.0);
+    phone.state.audio_playing();
+    phone.state.sign_out();
+    let calls = phone.platform.take_calls();
+    assert!(calls.ends_with(&["pause".into(), "sign out".into()]));
+
+    let guest = Device::new();
+    guest.platform.own_address.set(true);
+    assert!(!guest.state.can_sign_out(), "nobody is signed in");
+}

@@ -91,6 +91,18 @@ impl AppState {
     pub fn sign_in(&self) {
         self.0.platform.open_sign_in();
     }
+    /// Whether to offer signing out here.
+    pub fn can_sign_out(&self) -> bool {
+        self.keeping() == Keeping::Account && self.0.platform.can_sign_out()
+    }
+    /// What plays is paused. This browser's copy stays for the next sign-in.
+    pub fn sign_out(&self) {
+        if self.is_playing() {
+            self.toggle();
+        }
+        self.save();
+        self.0.platform.sign_out();
+    }
 
     /// The site can be reached (it loaded, the connection came back, the page was opened again):
     /// send what is waiting, and fetch what other devices did.

@@ -63,6 +63,8 @@ extern "C" {
     fn dg_watch_site();
     fn dg_send_sync(request: &str) -> bool;
     fn dg_sign_in();
+    fn dg_can_sign_out() -> bool;
+    fn dg_sign_out();
     fn dg_forget(key: &str);
     fn dg_way() -> Option<String>;
     fn dg_save_way(way: &str);
@@ -198,6 +200,12 @@ impl Platform for WebPlatform {
     }
     fn open_sign_in(&self) {
         dg_sign_in();
+    }
+    fn can_sign_out(&self) -> bool {
+        dg_can_sign_out()
+    }
+    fn sign_out(&self) {
+        dg_sign_out();
     }
     fn fetch(&self, ticket: u64, url: &str) {
         dg_fetch(ticket as f64, url);

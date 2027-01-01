@@ -418,6 +418,14 @@ export function dg_sign_in() {
   window.dispatchEvent(new CustomEvent('gfg:signin'));
 }
 
+// The bridge says so where the app has an address of its own (dogear.stream).
+export function dg_can_sign_out() {
+  return 'gfgSignOut' in document.documentElement.dataset;
+}
+export function dg_sign_out() {
+  window.dispatchEvent(new CustomEvent('gfg:signout'));
+}
+
 // The open screen, for this tab only: a reload keeps it, a new visit starts on Continue.
 const WAY_KEY = 'dogear.way';
 export function dg_way() {
