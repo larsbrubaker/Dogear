@@ -14,6 +14,8 @@ This is an early prototype. It runs in a browser on a phone or computer.
 
 - **Continue** is the first screen: everything you have started, latest first, each with its time
   left. A book appears once, at the chapter you have reached.
+  In the middle of a book, an album or a playlist, the tab opens that first. Loading the page
+  again opens it where you were.
 - **Add** searches podcasts and free LibriVox audiobooks, takes a feed or audio address, and takes
   your own files. Several files chosen together become one book, in numbered order.
 - **Playing** remembers your place through closing the page, steps back a few seconds after a
