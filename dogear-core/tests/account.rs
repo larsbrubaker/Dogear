@@ -633,3 +633,18 @@ fn guest_page_reaches_another_device_and_a_plain_seek_replaces_it() {
     third.state.toggle();
     assert_eq!(third.platform.last_track().unwrap().cursor, None);
 }
+
+#[test]
+fn replacing_a_native_connection_cancels_an_outstanding_library_read() {
+    let site = Site::new();
+    let mac = phone(&site);
+    mac.state.site_ready();
+    let _old_request = mac.sent().unwrap();
+    mac.state.connection_changed();
+    mac.answered(401);
+    assert_eq!(mac.state.keeping(), Keeping::Guest);
+    assert!(mac.shows().is_empty());
+    mac.state.connection_changed();
+    mac.settle(&site, "ann");
+    assert_eq!(mac.shows(), ["pod", "book"]);
+}

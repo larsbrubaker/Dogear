@@ -136,14 +136,14 @@ impl AppState {
                 let rest = show.episodes.iter().skip_while(|e| e.id != at.episode);
                 rest.skip(1)
                     .take(READ_AHEAD)
-                    .map(|e| with_voice(&e.media, &show.voice))
+                    .map(|e| with_voice(&e.media, library.narrator(show)))
                     .collect()
             }
             None => Vec::new(),
         };
         let track = Track {
             cursor,
-            media: with_voice(&episode.media, &show.voice),
+            media: with_voice(&episode.media, library.narrator(show)),
             next,
             start,
             secs,

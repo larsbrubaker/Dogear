@@ -103,7 +103,10 @@ impl AppState {
 
     /// Have `voice` read the book from here on. Places move with the length of its chapters.
     pub fn set_voice(&self, show: &str, voice: &str) {
-        let was = self.library().show(show).map(|s| s.voice.clone());
+        let was = {
+            let library = self.library();
+            library.show(show).map(|s| library.narrator(s).to_owned())
+        };
         let Some(was) = was.filter(|was| voice_of(was) != voice_of(voice)) else {
             return;
         };
@@ -118,9 +121,14 @@ impl AppState {
         let longer = voice_of(voice).pace / voice_of(&was).pace;
         {
             let mut library = self.0.library.borrow_mut();
+            #[cfg(feature = "mac-speech")]
+            library.mac_voices.insert(show.into(), voice.into());
             let mut ids = Vec::new();
             if let Some(show) = library.show_mut(show) {
-                show.voice = voice.into();
+                #[cfg(not(feature = "mac-speech"))]
+                {
+                    show.voice = voice.into();
+                }
                 ids.extend(show.episodes.iter().map(|e| e.id.clone()));
             }
             for id in ids {

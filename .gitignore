@@ -9,3 +9,4 @@ web/public/books/*
 .idea/
 .vscode/
 .claude/settings.local.json
+/dogear-native/target

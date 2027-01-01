@@ -110,6 +110,18 @@ impl AppState {
         self.sync();
     }
 
+    /// A native sign-in or sign-out replaced the connection. It discarded
+    /// replies for the previous login, so do not wait on one here.
+    pub fn connection_changed(&self) {
+        self.0.account.in_flight.set(0);
+        self.0.account.sent.borrow_mut().clear();
+        self.site_ready();
+    }
+
+    pub fn connection_error(&self, message: &str) {
+        self.tell(message);
+    }
+
     /// Send any changes now.
     pub(super) fn send_changes(&self) {
         let account = &self.0.account;

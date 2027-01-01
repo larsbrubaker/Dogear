@@ -114,12 +114,17 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
         Keeping::Browser => column,
         Keeping::Guest => {
             let s = state.clone();
+            let label = if cfg!(feature = "mac-speech") {
+                "Connect to Great Friends Games"
+            } else {
+                "Sign in"
+            };
             column
                 .add(note(
                     fonts,
                     "Sign in to have your shows, your place in each and your queue on every device.",
                 ))
-                .add(Box::new(text_button(fonts, "Sign in", false, move || {
+                .add(Box::new(text_button(fonts, label, false, move || {
                     s.sign_in()
                 })))
         }
@@ -630,8 +635,8 @@ fn some(ui: &Ui, key: String, shows: &[Found], few: usize, mut column: FlexColum
 /// Who reads the book. Each can be heard first.
 fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    let now = voice_of(&show.voice);
-    // The men on the left, the women on the right.
+    let now = voice_of(state.library().narrator(show));
+    // Two voice choices per row.
     let (men, women) = VOICES.split_at(VOICES.len() / 2);
     for pair in men.iter().zip(women) {
         let mut row = FlexRow::new()
@@ -659,6 +664,15 @@ fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
         }
         column = column.add(Box::new(row));
     }
+    #[cfg(feature = "mac-speech")]
+    return column.add(note(
+        fonts,
+        &format!(
+            "{}. Press play to hear the macOS voice. Unavailable voices use the system default.",
+            now.about
+        ),
+    ));
+    #[cfg(not(feature = "mac-speech"))]
     column.add(note(
         fonts,
         &format!(

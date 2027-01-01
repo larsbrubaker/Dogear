@@ -29,6 +29,17 @@ pub struct Voice {
 }
 
 /// The first reads until another is picked. The paces are of one chapter, read by each.
+#[cfg(feature = "mac-speech")]
+pub const VOICES: [Voice; 6] = [
+    voice("en-US", "US", "American English", 1.0),
+    voice("en-GB", "UK", "British English", 1.0),
+    voice("en-AU", "Australia", "Australian English", 1.0),
+    voice("en-IE", "Ireland", "Irish English", 1.0),
+    voice("en-IN", "India", "Indian English", 1.0),
+    voice("en-ZA", "South Africa", "South African English", 1.0),
+];
+
+#[cfg(not(feature = "mac-speech"))]
 pub const VOICES: [Voice; 6] = [
     voice("spencer", "Spencer", "British, light and patient", 1.0),
     voice("hugh", "Hugh", "British, soft and close", 0.97),

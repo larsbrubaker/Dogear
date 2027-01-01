@@ -3,9 +3,23 @@
 A podcast and audiobook player that opens on what you are listening to. No recommendations, no
 charts, nothing to buy: your shows, your place in each, and a play button.
 
-**[Open Dog Ear](https://larsbrubaker.github.io/Dogear/)**
+**[Open Dog Ear](https://dogear.stream/)** · [Download for Mac](https://github.com/larsbrubaker/Dogear/releases/latest)
 
-This is an early prototype. It runs in a browser on a phone or computer.
+Use Dog Ear on your phone, in a browser or as a native Mac app. Rust Apps Launcher
+0.2.6 or later offers **Install** on macOS.
+
+## Continue on another device
+
+On the Mac, choose **Library → Connect to Great Friends Games**. Approve the connection
+in the browser. On your phone, sign in at [dogear.stream](https://dogear.stream/) with
+the same account. Choose **Continue** to resume. Pause before switching devices so the
+latest position has time to sync.
+
+The Mac app bundles 181 classics and uses macOS voices. Your Mac voice, text size,
+reading mode and appearance stay on that device. The shared bookmark includes a passage
+position when available, so it can follow a different narrator. Audio files you add
+stay on the device where you added them. Changes made offline wait for a connection.
+Signing out on the Mac leaves the website signed in.
 
 ## What it does
 
@@ -58,7 +72,8 @@ in your order, and it stops at the end.
 
 ## Where your data is
 
-In your browser. The library is in `localStorage` and added files are in IndexedDB. Searches go to
+On macOS the library and imported audio live in `~/Library/Application Support/Dog Ear/`.
+The Mac keeps its Dog Ear sign-in in Keychain. In the browser, the library is in `localStorage` and added files are in IndexedDB. Searches go to
 Apple's podcast directory and the Internet Archive; sound comes straight from each show's own host.
 Clearing the browser's data clears your library.
 
@@ -80,6 +95,21 @@ Dog Ear needs [agg-gui](https://github.com/larsbrubaker/agg-gui),
 cargo test
 wasm-pack build dogear-web --target web --out-dir ../web/public/pkg --no-typescript
 cd web && bun install && bun run dev    # http://localhost:5173, and your network address for a phone
+```
+
+For the universal Mac app, use Xcode command line tools and the sibling checkouts
+above. The native crate has a separate lockfile so the web build stays independent.
+The first native release used agg-gui `7f1b1248`, agg-rust `1786c44c` and tess2-rust
+`0101e734` in a standalone checkout.
+
+```sh
+(cd web && bun install --frozen-lockfile && bun run books)
+cd dogear-native
+export MACOSX_DEPLOYMENT_TARGET=12.0
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo test --locked
+cargo build --release --locked --target aarch64-apple-darwin --target x86_64-apple-darwin
+./package.sh
 ```
 
 MIT licensed. The voices are Gradium's Phonon, under Apache 2.0; `web/scripts/get-voice.ts` downloads

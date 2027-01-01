@@ -20,7 +20,12 @@ fn check(dir: &Path, long: &mut Vec<String>) {
 fn source_files_stay_under_the_line_limit() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut long = Vec::new();
-    for part in ["dogear-core/src", "dogear-core/tests", "dogear-web/src"] {
+    for part in [
+        "dogear-core/src",
+        "dogear-core/tests",
+        "dogear-web/src",
+        "dogear-native/src",
+    ] {
         check(&root.join(part), &mut long);
     }
     assert!(long.is_empty(), "{}", long.join("\n"));
