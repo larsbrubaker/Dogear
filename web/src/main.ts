@@ -7,6 +7,15 @@ declare const __BUILD_ID__: string;
 type WasmModule = { default: (options: { module_or_path: string }) => Promise<unknown> };
 
 async function boot(): Promise<void> {
+  // Apply the saved appearance before loading the larger wasm module.
+  let appearance: string | null = null;
+  try { appearance = localStorage.getItem("dogear.theme"); } catch { /* storage disabled */ }
+  if (appearance === "light" || appearance === "dark") {
+    document.documentElement.style.colorScheme = appearance;
+  }
+  if (appearance === "light" || (appearance !== "dark" && !matchMedia("(prefers-color-scheme: dark)").matches)) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#faf9f5");
+  }
   // For page.js, which is not part of this bundle.
   Object.assign(window, { dogearReader: reader });
   // pkg/ files keep their names between builds, so the build id keeps a stale copy out.

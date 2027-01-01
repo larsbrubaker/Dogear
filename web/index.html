@@ -42,14 +42,6 @@
   </head>
   <body>
     <canvas id="dogear-canvas" tabindex="0"></canvas>
-    <script>
-      let appearance;
-      try { appearance = localStorage.getItem("dogear.theme"); } catch {}
-      if (appearance === "light" || appearance === "dark") document.documentElement.style.colorScheme = appearance;
-      if (appearance === "light" || (appearance !== "dark" && !matchMedia("(prefers-color-scheme: dark)").matches)) {
-        document.querySelector('meta[name="theme-color"]').content = "#faf9f5";
-      }
-    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
