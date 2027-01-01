@@ -291,7 +291,10 @@ impl AppState {
                         Some(Source::Archive { id: book }) => directory::book_chapters(text, book),
                         Some(Source::Shelf { list, .. }) => shelf::shows(text, list, now)
                             .and_then(|shows| shows.into_iter().find(|s| s.id == id))
-                            .map(|show| show.episodes),
+                            .map(|show| {
+                                self.credit(&show);
+                                show.episodes
+                            }),
                         _ => directory::podcast_episodes(text),
                     })
                     .filter(|list| !list.is_empty());

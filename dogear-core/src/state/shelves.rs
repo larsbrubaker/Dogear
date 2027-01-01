@@ -84,13 +84,21 @@ impl AppState {
         let Some(shows) = shelf::shows(text, list, now) else {
             return;
         };
-        // A followed one takes what is new on its shelf.
+        // A followed one takes what is new on its shelf, and who it is by.
         for show in &shows {
             if self.library().show(&show.id).is_some() {
+                self.credit(show);
                 self.take_episodes(&show.id, show.episodes.clone(), now);
             }
         }
         self.0.shelves.music.replace(shows);
+    }
+
+    /// Ours is by whom its shelf says now.
+    pub(super) fn credit(&self, listed: &Show) {
+        if let Some(ours) = self.0.library.borrow_mut().show_mut(&listed.id) {
+            ours.author.clone_from(&listed.author);
+        }
     }
 
     /// Have `voice` read the book from here on. Places move with the length of its chapters.

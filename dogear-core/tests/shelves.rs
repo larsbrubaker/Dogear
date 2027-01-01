@@ -113,6 +113,25 @@ fn an_album_goes_on_and_a_song_heard_starts_over() {
 }
 
 #[test]
+fn an_album_you_have_takes_a_corrected_name_from_its_shelf() {
+    let (state, platform) = with(album());
+    state.look_for_music();
+    let asked = platform.fetches.take();
+    let asked: Vec<_> = asked.iter().filter(|(_, url)| url == MUSIC).collect();
+    assert_eq!(asked.len(), 2, "the album's own list, and the whole shelf");
+    for ((request, _), name) in asked.into_iter().zip(["Chad", "Max"]) {
+        let list = shelf("album", "/m/").replace(
+            r#""title":"It""#,
+            &format!(r#""title":"It","author":"{name}""#),
+        );
+        state.fetched(*request, Fetched::Text(list));
+        let library = state.library();
+        let ours = library.show(&album().id).unwrap();
+        assert_eq!((ours.author.as_str(), ours.episodes.len()), (name, 4));
+    }
+}
+
+#[test]
 fn a_shelf_is_searched_by_title_and_author() {
     let (state, platform) = with(album());
     state.look_for_books();
