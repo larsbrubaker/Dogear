@@ -316,6 +316,8 @@ export function dg_fetch(ticket, url) {
 }
 
 const ART = 400;
+// The strip of pages is drawn as wide as the player.
+const WIDE = 1440;
 
 export function dg_art(url) {
   const image = new Image();
@@ -323,7 +325,8 @@ export function dg_art(url) {
   image.referrerPolicy = 'no-referrer';
   image.onload = () => {
     try {
-      const scale = Math.min(1, ART / Math.max(image.naturalWidth, image.naturalHeight));
+      const most = url.startsWith('brand/') ? WIDE : ART;
+      const scale = Math.min(1, most / Math.max(image.naturalWidth, image.naturalHeight));
       const w = Math.max(1, Math.round(image.naturalWidth * scale));
       const h = Math.max(1, Math.round(image.naturalHeight * scale));
       const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });

@@ -11,10 +11,10 @@ use agg_gui::{
 };
 
 use super::kit::{
-    cut, draw_text, fill_round, icon_button, tappable, text_button, wrap, Align, Cover, Painted,
-    Style,
+    cut, draw_dog, draw_text, fill_round, icon_button, tappable, text_button, wrap, Align, Cover,
+    Painted, Style,
 };
-use super::rows::{episode_row, heading, note, title, Buttons, Card};
+use super::rows::{episode_row, heading, note, Buttons, Card};
 use super::Ui;
 use crate::dates::length;
 use crate::directory::Found;
@@ -55,17 +55,33 @@ fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
     }
 }
 
-/// The dog, folded from one sheet of paper: its ears are the dog-ears. A picture beside the page,
-/// so nothing is drawn until it has loaded, or without it.
-fn dog(ui: &Ui) -> Box<dyn Widget> {
-    const SIDE: f64 = 210.0;
+/// The dog on a page with nothing else to show.
+fn dog(ui: &Ui, side: f64) -> Box<dyn Widget> {
     let state = ui.state.clone();
-    Box::new(Painted::new(SIDE, move |ctx, _| {
-        if let Art::Ready(rgba, w, h) = state.art("dog.png") {
-            // The picture has room around it for its shadow; line the dog up with the text.
-            ctx.draw_image_rgba_arc(&rgba, w, h, -SIDE * 0.2, 0.0, SIDE, SIDE);
-        }
+    Box::new(Painted::new(side, move |ctx, _| {
+        // The picture has room around it for its shadow; line the dog up with the text.
+        draw_dog(ctx, &state, -side * 0.2, 0.0, side);
     }))
+}
+
+/// The top of one of the three main pages: the app's sign, and which page it is.
+fn sign(ui: &Ui, text: &str) -> Painted {
+    let (state, font, text) = (
+        ui.state.clone(),
+        Arc::clone(&ui.fonts.bold),
+        text.to_string(),
+    );
+    Painted::new(48.0, move |ctx, size| {
+        const SIDE: f64 = 42.0;
+        if let Art::Ready(rgba, w, h) = state.art("brand/logo.webp") {
+            let y = (size.height - SIDE) / 2.0;
+            ctx.draw_image_rgba_arc(&rgba, w, h, 0.0, y, SIDE, SIDE);
+        }
+        let style = Style::new(&font, 28.0, theme::TEXT);
+        let x = SIDE + 14.0;
+        let text = cut(ctx, style, &text, size.width - x);
+        draw_text(ctx, style, &text, x, size.height / 2.0, Align::Left);
+    })
 }
 
 /// Where the library is kept, on a site with accounts; elsewhere, nothing.
@@ -110,7 +126,7 @@ pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
     );
     let top = FlexRow::new()
         .with_h_anchor(HAnchor::STRETCH)
-        .add_flex(Box::new(title(fonts, "Continue")), 1.0)
+        .add_flex(Box::new(sign(ui, "Continue")), 1.0)
         .add(Box::new(car));
     let mut column = notice(ui, FlexColumn::new().add(Box::new(top.with_margin(BELOW))));
 
@@ -122,7 +138,7 @@ pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
     };
     if started.is_empty() {
         if state.library().shows.is_empty() {
-            column = column.add(dog(ui));
+            column = column.add(dog(ui, 210.0));
         }
         let words = if state.library().shows.is_empty() {
             "Add a podcast or an audiobook, and whatever you are in the middle of will wait for you here."
@@ -175,11 +191,10 @@ fn show_card(
 
 /// Everything you follow, by name.
 pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
-    let mut column =
-        FlexColumn::new().add(Box::new(title(&ui.fonts, "Library").with_margin(BELOW)));
+    let mut column = FlexColumn::new().add(Box::new(sign(ui, "Library").with_margin(BELOW)));
     let library = ui.state.library();
     if library.shows.is_empty() {
-        column = column.add(note(
+        column = column.add(dog(ui, 210.0)).add(note(
             &ui.fonts,
             "The shows and books you add are kept here.",
         ));
@@ -432,7 +447,7 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         move || s.pick_files(),
     );
     let mut column = FlexColumn::new()
-        .add(Box::new(title(fonts, "Add").with_margin(BELOW)))
+        .add(Box::new(sign(ui, "Add").with_margin(BELOW)))
         .add(Box::new(row))
         .add(Box::new(files));
     column = notice(ui, column);
@@ -583,6 +598,11 @@ fn found(ui: &Ui, search: &Search, mut column: FlexColumn) -> FlexColumn {
         SearchList::Looking => column.add(note(fonts, "Looking\u{2026}")),
         SearchList::Failed => column.add(note(fonts, "Couldn't search here just now.")),
         SearchList::Found(shows) if shows.is_empty() => {
+            let column = if books && !read.is_empty() {
+                column
+            } else {
+                column.add(dog(ui, 170.0))
+            };
             column.add(note(fonts, "Nothing by that name."))
         }
         SearchList::Found(shows) => {

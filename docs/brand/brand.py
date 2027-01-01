@@ -1,10 +1,12 @@
 """Dog Ear's pictures, modelled and rendered in Blender (5.3), into the current folder.
 
-    Blender -b -P brand.py -- <1 to 4> <draft | final | icon | mask | cut>
+    Blender -b -P brand.py -- <1 to 4> <draft | final | icon | mask | cut | paper | amber | cover0 to cover7>
 
 1 is a page of sound (not used), 2 the pages cut to a wave, 3 the dog and 4 the logo. `icon` and
 `mask` are for 4: the app icon, and the one with room for a phone to cut it to a shape. `cut` is
-for 3: the dog on nothing, with its shadow.
+for 3 and 4: the dog on nothing, with its shadow, and the logo on nothing. `paper` and `amber` are
+for 2: the strip of pages the player fills, as it is ahead of you and behind you. `cover0` to
+`cover7` are for 4: the slab without its bars, in one of the app's cover colours.
 """
 import bpy, sys, math, numpy as np, random
 which=sys.argv[-2]; final=sys.argv[-1]=="final"
@@ -105,7 +107,17 @@ if which=='1':
             x+=.066
     area((-2.5,2.8,3.2),(0,.6,0),1.0,150,'FFDDAE'); area((4,-3,4),(0,0,0),3,40,'9DB7E0'); area((1.8,3.6,.9),(.9,1.4,.5),.5,14,'FFB040')
     cam((1.7,-3.2,4.3),(.12,.72,.45),60,1.6,(.5,.9,.55),up=(-.22,1,0))
-if which=='2':
+if which=='2' and sys.argv[-1] in('paper','amber'):
+    world('3A3F47',.7); page=mat('page','F4EEE2',.75,bump=.3,scale=80) if sys.argv[-1]=='paper' else mat('page',AMBER,.5,emit=.1,bump=.2,scale=80)
+    n=72
+    for i in range(n):
+        end=min(1,(i+1.5)/7,(n-i+.5)/7); h=.16+1.0*end*(.12+.88*min(1,wave(i*.61,1.9)))
+        v,f=rrect(.34,h,.03,24); q=np.stack([-v[:,2]+(i-n/2+.5)*.1,-v[:,0],v[:,1]+h/2],1)
+        o=obj('p',q,f,[page]); thick(o,.036,0,.006,0)
+    area((-5,-5,5),(0,0,.5),3,520,'FFF1DC'); area((6,-3,3),(0,0,.5),3,330,'9FC0FF' if sys.argv[-1]=='paper' else 'FFE2B0')
+    a=math.radians(27); cam((20*math.sin(a),-20*math.cos(a),.6),(0,0,.6)); c=sc.camera.data; c.type='ORTHO'; c.ortho_scale=7.2*math.cos(a)+.12
+    sc.render.film_transparent=True; sc.render.resolution_x,sc.render.resolution_y=1440,270; sc.cycles.samples=256
+elif which=='2':
     world('23262C',.5); floor('1B1D21',.35,0,1)
     paper=mat('paper','F4EEE2',.75,bump=.3,scale=80,sss=.05); amb=mat('amb',AMBER,.55,bump=.2,scale=80); amb2=mat('amb2','FFD27A',.55)
     n=47
@@ -147,13 +159,14 @@ if which=='3':
     cam((0,-1.7,7.9),(0,-.1,0),74,up=(-.10,1,0))
 if which=='4':
     world('0E1116',.6); floor('0C0E12',.28,0,None)
-    body=mat('body','4A5562',.38,1,bump=.12,scale=500); brass=mat('brass','F2A62B',.24,1,bump=.05,scale=500); glow=mat('glow',AMBER,.3,emit=1.6)
+    tint=sys.argv[-1][5:] if sys.argv[-1].startswith('cover') else ''
+    body=mat('body',['2F7078','8E3A40','3E529C','65802F','96602A','6C4088','2F744F','55677E'][int(tint)] if tint else '4A5562',.38,1,bump=.12,scale=500); brass=mat('brass','F2A62B',.24,1,bump=.05,scale=500); glow=mat('glow',AMBER,.3,emit=1.6)
     v,f=rrect(2.6,2.6,.5,320); v=fold(v,(.62,.78),(1,1),.1,math.radians(158)); v[:,2]+=.24
-    o=obj('slab',v,f,[body,brass]); thick(o,.11,-1,0 if sys.argv[-1] in('icon','mask') else .018)
+    o=obj('slab',v,f,[body,brass]); thick(o,.11,-1,0 if sys.argv[-1] in('icon','mask','cut') or tint else .018)
     # sound: a ring of bars standing out of the face, and play in the middle
     for i in range(-6,7):
-        ic=sys.argv[-1] in('icon','mask'); x=(-.02 if ic else -.22)+i*(.15 if ic else .135); by=-.32 if ic else -.2; h=.16+(1.12 if ic else .95)*math.exp(-(i/3.6)**2)*(.45+.55*wave(i*1.3+.9,.4))
-        if (x-.62)+(by+h/2-.78)<-.16: capsule(x,by,.241,h,.078 if ic else .062,glow,.012)
+        ic=sys.argv[-1] in('icon','mask','cut'); x=(-.02 if ic else -.22)+i*(.15 if ic else .135); by=-.32 if ic else -.2; h=.16+(1.12 if ic else .95)*math.exp(-(i/3.6)**2)*(.45+.55*wave(i*1.3+.9,.4))
+        if not tint and (x-.62)+(by+h/2-.78)<-.16: capsule(x,by,.241,h,.078 if ic else .062,glow,.012)
     area((-2.2,4.2,4.2),(0,0,0),3.2,420,'DDE8FF',1.6); area((-4.5,-1,3),(0,0,0),2,120,'8FB0E8',3); area((3.5,2.5,2.2),(0,0,.2),.7,110,'FFD9A0',2.5); area((0,-4,2.5),(0,0,0),3,45,'7FA0E0',.6)
     cam((-1.35,-3.8,6.9),(.0,.06,.1),66,6,up=(.18,1,0))
 mode=sys.argv[-1]
@@ -161,9 +174,15 @@ if mode in('icon','mask'):
     sc.render.resolution_x=sc.render.resolution_y=1024; sc.cycles.samples=256
     bpy.data.objects.remove(sc.camera); cam((0,-.9,11),(0,0,.2),147 if mode=='icon' else 104,None,up=(0,1,0))
     area((0,2.5,6),(0,.2,0),3,260,'C9DBFF')
-if mode=='cut':
+if which=='4' and (mode=='cut' or mode.startswith('cover')):
+    sc.render.resolution_x=sc.render.resolution_y=384 if tint else 112; sc.cycles.samples=256; sc.render.film_transparent=True
+    bpy.data.objects.remove(bpy.data.objects['floor']); bpy.data.objects.remove(sc.camera); cam((0,-.4,11),(0,0,.2),147,None,up=(0,1,0))
+    area((0,2.5,6),(0,.2,0),3,260,'C9DBFF')
+elif mode=='cut':
     sc.render.resolution_x=sc.render.resolution_y=640; sc.cycles.samples=256; sc.render.film_transparent=True
     bpy.data.objects['floor'].is_shadow_catcher=True
     bpy.data.objects.remove(sc.camera); cam((0,-1.7,7.9),(0,-.16,0),78,up=(-.10,1,0))
-sc.render.filepath=f"//{which}.png"; sc.render.filepath=__import__('os').path.join(__import__('os').getcwd(),which+('_'+mode if mode!='draft' else '')+'.png')
+if mode in('paper','amber') or which=='4' and (mode=='cut' or tint):
+    sc.render.image_settings.file_format='WEBP'; sc.render.image_settings.color_mode='RGBA'; sc.render.image_settings.quality=88
+sc.render.filepath=__import__('os').path.join(__import__('os').getcwd(),which+('_'+mode if mode!='draft' else '')+('.webp' if sc.render.image_settings.file_format=='WEBP' else '.png'))
 bpy.ops.render.render(write_still=True)

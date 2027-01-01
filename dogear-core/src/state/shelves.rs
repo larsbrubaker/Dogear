@@ -152,7 +152,7 @@ impl AppState {
             .filter(|_| self.is_waiting())?;
         Some(match readying {
             Readying::Voice(percent) => {
-                format!("Getting the voice, just this once: {percent}%")
+                format!("Getting the voice: {percent}%, just this once")
             }
             Readying::Reading => "Starting to read\u{2026}".into(),
         })

@@ -21,16 +21,6 @@ const GAP: Insets = Insets {
     bottom: 8.0,
 };
 
-/// A screen's name at the top of its page.
-pub fn title(fonts: &Fonts, text: &str) -> Painted {
-    let (font, text) = (Arc::clone(&fonts.bold), text.to_string());
-    Painted::new(48.0, move |ctx, size| {
-        let style = Style::new(&font, 28.0, theme::TEXT);
-        let text = cut(ctx, style, &text, size.width);
-        draw_text(ctx, style, &text, 0.0, size.height / 2.0, Align::Left);
-    })
-}
-
 /// A heading over part of a page.
 pub fn heading(fonts: &Fonts, text: &str) -> Box<dyn Widget> {
     let (font, text) = (Arc::clone(&fonts.bold), text.to_string());

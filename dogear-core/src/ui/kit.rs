@@ -174,6 +174,14 @@ pub fn draw_bar(ctx: &mut dyn DrawCtx, r: Rect, part: f64) {
     }
 }
 
+/// The dog, folded from one sheet of paper: its ears are the dog-ears. A picture beside the page,
+/// so nothing is drawn until it has loaded, or without it.
+pub fn draw_dog(ctx: &mut dyn DrawCtx, state: &AppState, x: f64, y: f64, side: f64) {
+    if let Art::Ready(rgba, w, h) = state.art("dog.png") {
+        ctx.draw_image_rgba_arc(&rgba, w, h, x, y, side, side);
+    }
+}
+
 /// Cover a picture's square corners with what is behind it.
 fn round_corners(ctx: &mut dyn DrawCtx, r: Rect, radius: f64, behind: Color) {
     // How far a cubic's handles reach to follow a quarter circle.
@@ -215,7 +223,7 @@ impl Cover {
         }
     }
 
-    /// Draw the show's picture, or a cloth-bound cover with its title and a folded corner.
+    /// Draw the show's picture, or a metal slab with its title and a corner turned down.
     pub fn draw(
         &self,
         ctx: &mut dyn DrawCtx,
@@ -241,25 +249,13 @@ impl Cover {
             .title
             .bytes()
             .fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize));
-        let cloth = theme::COVERS[hash % theme::COVERS.len()];
-        fill_round(ctx, r, radius, cloth);
-        // The turned-down corner.
-        let fold = r.width * 0.24;
-        let (right, top) = (r.x + r.width, r.y + r.height);
-        ctx.set_fill_color(behind);
-        ctx.begin_path();
-        ctx.move_to(right - fold, top + 1.0);
-        ctx.line_to(right + 1.0, top + 1.0);
-        ctx.line_to(right + 1.0, top - fold);
-        ctx.close_path();
-        ctx.fill();
-        ctx.set_fill_color(cloth.lerp(Color::white(), 0.35));
-        ctx.begin_path();
-        ctx.move_to(right - fold, top);
-        ctx.line_to(right, top - fold);
-        ctx.line_to(right - fold, top - fold);
-        ctx.close_path();
-        ctx.fill();
+        let color = hash % theme::COVERS.len();
+        let (fold, top) = (r.width * 0.37, r.y + r.height);
+        if let Art::Ready(rgba, w, h) = state.art(&format!("brand/cover{color}.webp")) {
+            ctx.draw_image_rgba_arc(&rgba, w, h, r.x, r.y, r.width, r.height);
+        } else {
+            fill_round(ctx, r, radius, theme::COVERS[color]);
+        }
         if r.width < 110.0 {
             let title = ["The ", "A ", "An "]
                 .iter()
@@ -520,6 +516,9 @@ pub fn text_button(
 }
 
 /// The line you drag to move through an episode, with the times under it.
+/// The strip of pages' height beside its width.
+const PAGES: f64 = 270.0 / 1440.0;
+
 pub struct SeekBar {
     bounds: Rect,
     children: Vec<Box<dyn Widget>>,
@@ -528,6 +527,8 @@ pub struct SeekBar {
     fonts: Fonts,
     /// Bigger, for the car.
     scale: f64,
+    /// Whether the pages stand on it, turning amber up to where you are.
+    pages: bool,
     /// Where the finger is, while dragging.
     held: Option<f64>,
 }
@@ -541,7 +542,39 @@ impl SeekBar {
             state: state.clone(),
             fonts: fonts.clone(),
             scale,
+            pages: false,
             held: None,
+        }
+    }
+    pub fn with_pages(mut self) -> Self {
+        self.pages = true;
+        self
+    }
+    /// How tall the pages are, `width` wide.
+    fn pages_height(&self, width: f64) -> f64 {
+        if self.pages {
+            (width * PAGES).clamp(48.0, 100.0)
+        } else {
+            0.0
+        }
+    }
+    /// The pages, filled to `part`; nothing until both pictures are here.
+    fn draw_pages(&self, ctx: &mut dyn DrawCtx, y: f64, part: f64) {
+        let width = self.bounds.width;
+        let height = self.pages_height(width);
+        let ahead = self.state.art("brand/pages.webp");
+        let heard = self.state.art("brand/pages-heard.webp");
+        let (Art::Ready(ahead, w, h), Art::Ready(heard, ..)) = (ahead, heard) else {
+            return;
+        };
+        let at = width * part.clamp(0.0, 1.0);
+        for (picture, x, wide) in [(&heard, 0.0, at), (&ahead, at, width - at)] {
+            if wide > 0.0 {
+                ctx.save();
+                ctx.clip_rect(x, y, wide, height);
+                ctx.draw_image_rgba_arc(picture, w, h, 0.0, y, width, height);
+                ctx.restore();
+            }
         }
     }
     fn part_at(&self, x: f64) -> f64 {
@@ -552,14 +585,19 @@ impl SeekBar {
 impl Widget for SeekBar {
     widget_common!("SeekBar");
     fn layout(&mut self, available: Size) -> Size {
-        Size::new(available.width, 56.0 * self.scale)
+        let pages = self.pages_height(available.width);
+        Size::new(available.width, 56.0 * self.scale + pages)
     }
     fn paint(&mut self, ctx: &mut dyn DrawCtx) {
-        let (w, h, s) = (self.bounds.width, self.bounds.height, self.scale);
+        let (w, s) = (self.bounds.width, self.scale);
         let secs = self.state.duration();
         let pos = self.held.map_or(self.state.position(), |part| part * secs);
         let part = if secs > 0.0 { pos / secs } else { 0.0 };
-        let y = h - 18.0 * s;
+        // Up from the bottom: the times, the bar, and the pages standing on it.
+        let y = 38.0 * s;
+        if self.pages {
+            self.draw_pages(ctx, y + 3.0 * s, part);
+        }
         draw_bar(ctx, Rect::new(0.0, y - 3.0 * s, w, 6.0 * s), part);
         let r = if self.held.is_some() { 11.0 } else { 8.0 } * s;
         ctx.set_fill_color(theme::TEXT);

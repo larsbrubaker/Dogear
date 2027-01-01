@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agg_gui::{FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, VAnchor, Widget};
 
 use super::kit::{
-    cut, draw_bar, draw_text, fill_round, icon_button, play_button, skip_button, tappable, wrap,
-    Align, Cover, Painted, SeekBar, Style,
+    cut, draw_bar, draw_dog, draw_text, fill_round, icon_button, play_button, skip_button,
+    tappable, wrap, Align, Cover, Painted, SeekBar, Style,
 };
 use super::rows::{episode_row, heading, note, Buttons};
 use super::Ui;
@@ -213,7 +213,7 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
     };
 
     let side = (size.width - 96.0)
-        .min(size.height - 440.0)
+        .min(size.height - 520.0)
         .clamp(140.0, 380.0);
     let (cover, s, f) = (Cover::of(show), state.clone(), fonts.clone());
     let art = Painted::new(side, move |ctx, size| {
@@ -224,6 +224,11 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             Rect::new(0.0, 0.0, size.width, size.height),
             theme::BG,
         );
+        if s.readying().is_some() {
+            // Something to look at while there is nothing to hear.
+            let side = size.width * 0.62;
+            draw_dog(ctx, &s, size.width - side * 0.86, -side * 0.12, side);
+        }
     });
     column = column.add(Box::new(
         art.with_width(side).with_margin(margin(8.0, 18.0)),
@@ -254,7 +259,7 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
     if let Some(words) = state.notice() {
         column = column.add(note(fonts, &words));
     }
-    column = column.add(Box::new(SeekBar::new(state, fonts, 1.0)));
+    column = column.add(Box::new(SeekBar::new(state, fonts, 1.0).with_pages()));
 
     let buttons = FlexRow::new()
         .with_fit_width(true)
