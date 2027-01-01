@@ -40,8 +40,7 @@ book's or album's own next part, plays by itself. Hold new features to that.
 - **An address can be a secret.** Private feeds carry a key in the address: never log one, show one
   in an error, or send one anywhere but its own host
   and the person's own account.
-- Every tappable thing goes through `kit::tappable` with a name for screen readers. The car view
-  has no typing and only large targets.
+- Every tappable thing goes through `kit::tappable` with a name for screen readers.
 - Reproduce a bug in a failing test before fixing it. Files over 800 lines are due for splitting
   into real modules, not trimming.
 

@@ -130,8 +130,7 @@ pub struct Progress {
 pub struct Settings {
     pub back_secs: f64,
     pub forward_secs: f64,
-    /// Open in the car view on this device.
-    pub car_view: bool,
+    pub text_size: i32,
 }
 
 impl Default for Settings {
@@ -139,7 +138,7 @@ impl Default for Settings {
         Self {
             back_secs: 15.0,
             forward_secs: 30.0,
-            car_view: false,
+            text_size: 19,
         }
     }
 }
@@ -150,6 +149,9 @@ pub struct Library {
     pub shows: Vec<Show>,
     /// By [`EpisodeRef::key`].
     pub(crate) progress: HashMap<String, Progress>,
+    pub(crate) modes: HashMap<String, crate::state::BookMode>,
+    /// Local text anchors, valid only for the matching progress timestamp.
+    pub(crate) cursors: HashMap<String, (i64, f64)>,
     pub queue: Vec<EpisodeRef>,
     pub playlists: Vec<Playlist>,
     /// The playlist being played, on this device.
@@ -175,6 +177,13 @@ impl Library {
     }
     pub fn progress(&self, at: &EpisodeRef) -> Progress {
         self.progress.get(&at.key()).copied().unwrap_or_default()
+    }
+    pub(crate) fn cursor(&self, at: &EpisodeRef) -> Option<f64> {
+        let place = self.progress(at);
+        self.cursors
+            .get(&at.key())
+            .filter(|(stamp, _)| *stamp == place.at_ms && !place.done)
+            .map(|(_, c)| *c)
     }
     pub fn set_progress(&mut self, at: &EpisodeRef, progress: Progress) {
         self.progress.insert(at.key(), progress);
@@ -223,6 +232,8 @@ impl Library {
         let show = self.shows.remove(index);
         // Its feed may no longer list everything you heard of it.
         let prefix = EpisodeRef::new(id, "").key();
+        self.modes.remove(id);
+        self.cursors.retain(|key, _| !key.starts_with(&prefix));
         self.progress.retain(|key, _| !key.starts_with(&prefix));
         self.queue.retain(|at| at.show != id);
         for list in &mut self.playlists {

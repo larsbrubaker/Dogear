@@ -5,13 +5,13 @@
 //! - [`lists`]: home, the library, one show, and Add.
 //! - [`playlists`]: a playlist, and putting songs in one.
 //! - [`playing`]: the full player, and the bar and tabs under every other screen.
-//! - [`car`]: the car view, a few large targets and nothing else.
 
-pub mod car;
+mod book_edge;
 pub mod kit;
 pub mod lists;
 pub mod playing;
 pub mod playlists;
+mod reader;
 pub mod rows;
 
 use std::cell::{Cell, RefCell};
@@ -62,7 +62,7 @@ impl Ui {
             .with_inner_padding(Insets::from_sides(side, side, 20.0, 28.0));
         Box::new(
             ScrollView::new(Box::new(content))
-                .with_fade_color(theme::BG)
+                .with_fade_color(theme::bg())
                 .horizontal(false)
                 .with_offset_cell(offset),
         )
@@ -70,10 +70,10 @@ impl Ui {
 }
 
 fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
-    if ui.state.car_view() {
-        return car::build(ui, size);
-    }
     let screen = ui.state.screen();
+    if screen == Screen::Cover {
+        return book_edge::cover_page(ui, size);
+    }
     if screen == Screen::Playing {
         return playing::build(ui, size);
     }
@@ -84,13 +84,13 @@ fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
         Screen::Playlist(id) => playlists::playlist(ui, id, size.width),
         Screen::Songs(id) => playlists::songs(ui, id, size.width),
         Screen::AddTo(at) => playlists::add_to(ui, at, size.width),
-        Screen::Home | Screen::Playing => lists::home(ui, size.width),
+        Screen::Home | Screen::Playing | Screen::Cover => lists::home(ui, size.width),
     };
     let mut column = FlexColumn::new()
         .with_gap(0.0)
         .with_h_anchor(HAnchor::STRETCH)
         .with_v_anchor(VAnchor::STRETCH)
-        .with_background(theme::BG)
+        .with_background(theme::bg())
         .add_flex(page, 1.0);
     if let Some(bar) = playing::bar(ui) {
         column = column.add(bar);
@@ -115,7 +115,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         move |size| {
             // Lists don't depend on the height, and must not be rebuilt when a phone's keyboard
             // changes it: that would take the focus from the box being typed in.
-            let tall = s.car_view() || s.screen() == Screen::Playing;
+            let tall = matches!(s.screen(), Screen::Playing | Screen::Cover);
             let height = if tall { size.height as u64 } else { 0 };
             (s.version(), size.width as u64, height)
         },

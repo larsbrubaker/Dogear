@@ -14,9 +14,6 @@ const NOW: i64 = 1_798_718_400_000;
 const PHONE: Size = Size::new(390.0, 844.0);
 const SMALL: Size = Size::new(320.0, 568.0);
 const DESKTOP: Size = Size::new(1280.0, 800.0);
-const CAR: Size = Size::new(1180.0, 760.0);
-const CAR_TALL: Size = Size::new(780.0, 1000.0);
-
 fn show(id: &str, title: &str, author: &str, kind: Kind, episodes: &[&str]) -> Show {
     Show {
         id: id.into(),
@@ -180,11 +177,6 @@ fn every_screen_paints_at_every_size() {
         h.tap(size.width / 2.0 + 60.0, 230.0);
         h.check("add-books");
         Harness::new(size, Library::default()).check("empty");
-    }
-    for size in [CAR, CAR_TALL] {
-        let mut library = sample();
-        library.settings.car_view = true;
-        Harness::new(size, library).check("car");
     }
 }
 
@@ -358,40 +350,20 @@ fn shelves_paint_and_can_be_added_from() {
     }
 }
 
-#[test]
-fn the_car_has_large_buttons_that_work() {
-    let mut library = sample();
-    library.settings.car_view = true;
-    let mut h = Harness::new(CAR, library);
-    // Somewhere in the lower middle of the player is the play button.
-    let mut played = false;
-    for y in (400..740).step_by(20) {
-        h.tap(28.0 + 1124.0 * 0.58 / 2.0 - 8.0, y as f64);
-        if h.platform.last_track().is_some() {
-            played = true;
-            break;
-        }
-    }
-    assert!(
-        played,
-        "no play button found where the car view should have one"
-    );
-}
-
 /// Nothing on any screen may bring the app down, whatever is playing. A state change made while
 /// the library is still being read does exactly that, and leaves the app dead until a reload.
 #[test]
 fn a_tap_anywhere_is_safe_while_something_plays() {
+    let size = PHONE;
     let screens = [
-        (PHONE, Some(Screen::Home)),
-        (PHONE, Some(Screen::Library)),
-        (PHONE, Some(Screen::Show("holmes".into()))),
-        (PHONE, Some(Screen::Playing)),
-        (PHONE, Some(Screen::Add)),
-        (CAR, None),
+        Screen::Home,
+        Screen::Library,
+        Screen::Show("holmes".into()),
+        Screen::Playing,
+        Screen::Add,
     ];
     let mut calls = Vec::new();
-    for (size, screen) in screens {
+    for screen in screens {
         let mut h = Harness::new(size, sample());
         for y in (12..size.height as usize).step_by(24) {
             for x in (12..size.width as usize).step_by(24) {
@@ -399,10 +371,7 @@ fn a_tap_anywhere_is_safe_while_something_plays() {
                 if h.state.library().shows.len() < 3 {
                     h = Harness::new(size, sample());
                 }
-                h.state.set_car_view(screen.is_none());
-                if let Some(screen) = &screen {
-                    h.state.open(screen.clone());
-                }
+                h.state.open_tab(screen.clone());
                 h.state.play(&EpisodeRef::new("holmes", "e1"));
                 h.state.audio_playing();
                 h.state.audio_time(500.0, 2900.0);
@@ -429,4 +398,114 @@ fn a_tap_anywhere_is_safe_while_something_plays() {
             "no tap reached a button that asks for {name}"
         );
     }
+}
+
+#[test]
+fn book_modes_paint_and_turn_pages() {
+    use dogear_core::state::BookMode;
+    for size in [PHONE, SMALL, DESKTOP] {
+        let mut lib = sample();
+        let book = lib.show_mut("holmes").unwrap();
+        book.source = Source::Shelf {
+            list: dogear_core::shelf::BOOKS.into(),
+            id: "holmes".into(),
+        };
+        let mut h = Harness::new(size, lib);
+        h.state.read_book(&EpisodeRef::new("holmes", "e0"));
+        h.frame();
+        h.state.chapter_text(1,vec![
+            "I had called upon my friend, Mr. Sherlock Holmes, one day in the autumn of last year and found him in deep conversation with a very stout, florid-faced, elderly gentleman with fiery red hair.".into(),
+            "With an apology for my intrusion, I was about to withdraw when Holmes pulled me abruptly into the room and closed the door behind me.".into(),
+            "“You could not possibly have come at a better time, my dear Watson,” he said.".into(),
+            "“I was afraid that you were engaged.”".into(),
+            "“So I am. Very much so.”".into(),
+            "“Then I can wait in the next room.”".into(),
+            "“Not at all. This gentleman, Mr. Wilson, has been my partner and helper in many of my most successful cases.”".repeat(12)
+        ]);
+        h.check("reader");
+        if size == PHONE {
+            h.tap(330., size.height - 70.);
+            assert!(h.state.position() > 0.);
+            h.app.on_mouse_move(65., 350.);
+            h.app
+                .on_mouse_down(65., 350., MouseButton::Left, Modifiers::default());
+            h.app.on_mouse_move(270., 355.);
+            h.app
+                .on_mouse_up(270., 355., MouseButton::Left, Modifiers::default());
+            h.frame();
+            assert_eq!(h.state.position(), 0.);
+        }
+        h.tap(size.width / 2., 100.);
+        assert_eq!(h.state.book_mode(), BookMode::Along);
+        h.state.narrated_time(400., 2900., Some(1.25));
+        h.check("along");
+        h.state.set_book_mode(BookMode::Listen);
+        h.check("listen");
+    }
+}
+
+#[test]
+fn book_edge_previews_then_jumps_and_returns() {
+    let mut h = Harness::new(PHONE, sample());
+    let at = EpisodeRef::new("holmes", "e1");
+    h.state.play(&at);
+    h.state.audio_playing();
+    h.state.audio_time(500., 2900.);
+    h.state.open(Screen::Playing);
+    h.frame();
+    h.tap(67., 746.);
+    assert_eq!(h.state.speed(), 0.9);
+    h.app.on_mouse_move(220., 465.);
+    h.app
+        .on_mouse_down(220., 465., MouseButton::Left, Modifiers::default());
+    h.app.on_mouse_move(335., 466.);
+    h.check("edge-preview");
+    assert_eq!(h.state.current(), Some(at.clone()));
+    assert_eq!(h.state.position(), 500.);
+    h.app
+        .on_mouse_up(335., 466., MouseButton::Left, Modifiers::default());
+    h.check("edge-jumped");
+    assert_eq!(h.state.current().unwrap().episode, "e2");
+    assert_eq!(h.state.previous_location(), Some(2));
+    h.tap(321., 40.);
+    assert_eq!(h.state.current(), Some(at));
+    assert_eq!(h.state.position(), 500.);
+    assert!(h.state.is_playing());
+}
+
+#[test]
+fn reader_cover_and_both_appearances() {
+    use agg_gui::ThemePreference;
+    let mut lib = sample();
+    lib.show_mut("holmes").unwrap().source = Source::Shelf {
+        list: dogear_core::shelf::BOOKS.into(),
+        id: "holmes".into(),
+    };
+    let mut h = Harness::new(PHONE, lib);
+    assert_eq!(h.state.theme_preference(), ThemePreference::System);
+    h.state.read_book(&EpisodeRef::new("holmes", "e1"));
+    h.frame();
+    h.state.chapter_text(
+        1,
+        vec!["The light of the lantern fell upon the page. ".repeat(40)],
+    );
+    for (name, pref) in [
+        ("light", ThemePreference::Light),
+        ("dark", ThemePreference::Dark),
+    ] {
+        h.state.set_theme(pref);
+        h.state.system_theme_changed();
+        assert_eq!(
+            agg_gui::theme::current_visuals().is_dark(),
+            pref == ThemePreference::Dark
+        );
+        h.check(name);
+    }
+    let pos = h.state.position();
+    h.tap(50., 160.);
+    assert_eq!(h.state.screen(), Screen::Cover);
+    h.check("cover");
+    h.tap(160., 360.);
+    assert_eq!(h.state.screen(), Screen::Playing);
+    assert_eq!(h.state.position(), pos);
 }

@@ -3,10 +3,7 @@
 A podcast and audiobook player that opens on what you are listening to. No recommendations, no
 charts, nothing to buy: your shows, your place in each, and a play button.
 
-[![Dog Ear](readme_hero.png)](https://larsbrubaker.github.io/Dogear/)
-
-**[Open Dog Ear](https://larsbrubaker.github.io/Dogear/)** · in a car, open
-[Dog Ear in the car view](https://larsbrubaker.github.io/Dogear/?car) and bookmark it.
+**[Open Dog Ear](https://larsbrubaker.github.io/Dogear/)**
 
 This is an early prototype. It runs in a browser on a phone or computer.
 
@@ -22,9 +19,30 @@ This is an early prototype. It runs in a browser on a phone or computer.
   break, keeps a speed for each show, and has a sleep timer.
 - **Up next** is your own queue. When it is empty a book goes on to its next chapter and a podcast
   stops.
-- **Car view** has a large player and the last few things you were listening to, and no typing.
 
 Audible and Libby books are copy-protected, so no other player can play them.
+
+## Reading and listening
+
+Open a built-in classic and choose **Read** to start without loading a voice. Swipe or use
+**Prev** and **Next** to turn pages, and **A−** and **A+** to resize the text. The line below
+the page shows the chapter, page within the chapter and progress through the whole book.
+
+**Read along** follows the narration and highlights the current passage. **Read to me** shows
+the cover and the full player. Switching between these two keeps the audio running or paused.
+Choosing **Read** pauses the voice. Going from **Read** to either listening mode starts at the
+saved place. Dog Ear remembers the mode and text location on this device. Passage boundaries
+are timed as the voice reads. Positions inside a passage and in older recordings without timings
+are estimates. LibriVox and imported audio stay in the player because they have no matching text.
+
+Tap the cover beside the text to enlarge it. Tap again to return. When chapter lengths
+are available, the strip of page edges shows the whole book. Chapter marks divide it by
+duration and a red ribbon marks your place. Drag to preview, release to jump, or slide
+well above or below the strip to cancel. The curved arrow at the top returns to your
+previous spot during this session.
+
+**Library → Appearance** follows the system by default. Choose **Light** or **Dark** to
+override it on this device.
 
 ## Books read to you
 

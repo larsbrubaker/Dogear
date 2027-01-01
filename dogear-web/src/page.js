@@ -7,7 +7,7 @@
 //
 // Nothing here logs an address: a private feed's address is its password.
 
-import { reaches, keepReadingsIn, kept, make, makeAhead } from './reading.js';
+import { cursorAt, secondsAt, reaches, keepReadingsIn, kept, make, makeAhead } from './reading.js';
 
 const audio = new Audio();
 audio.preload = 'auto';
@@ -141,7 +141,12 @@ function loadMade() {
   } else if (it.sound.length === 0) {
     app.readying(it.percent ?? -1);
   } else {
-    if (it.lead > 0 && !it.begun) startAt = Math.max(it.lead, startAt - BACK);
+    if (reading.cursor !== undefined) {
+      const exact = secondsAt(it.cues, reading.cursor);
+      if (exact === undefined && !it.done) return;
+      startAt = exact ?? it.lead;
+      reading.cursor = undefined;
+    } else if (it.lead > 0 && !it.begun) startAt = Math.max(it.lead, startAt - BACK);
     it.begun = true;
     if (!it.done && it.secs < startAt + AHEAD) return;
     held = it.secs;
@@ -167,12 +172,23 @@ function makeFrom(to) {
   coming = true;
   audio.pause();
   if (wanted) app.waiting();
-  growing = make(reading.chapter, reading.rest, to, reading.secs);
+  growing = make(reading.chapter, reading.rest, to, reading.secs, reading.cursor);
   growing.changed = () => { if (mine === turn) loadMade(); };
   loadMade();
 }
 
-export async function dg_play(media, from, secs, speed, title, show, art, next) {
+export function dg_preview(book, id) {
+  return window.dogearReader.preview(book, id);
+}
+
+export async function dg_text(book, id, ticket) {
+  const text = await window.dogearReader.text(book, id).catch(() => []);
+  app.chapter_text(ticket, text);
+}
+
+let pendingCursor;
+export async function dg_play(media, from, secs, speed, title, show, art, next, cursor) {
+  pendingCursor = cursor;
   const mine = ++turn;
   ready = false;
   startAt = from;
@@ -196,9 +212,12 @@ export async function dg_play(media, from, secs, speed, title, show, art, next) 
     audio.pause();
     const whole = await kept(chapter);
     if (mine !== turn) return;
-    reading = { chapter, rest, secs };
+    reading = { chapter, rest, secs, cursor: pendingCursor, cues: whole?.cues };
+    const exact = secondsAt(whole?.cues, reading.cursor);
     // `startAt` may have moved by now.
-    if (whole && startAt >= whole.lead - BACK) {
+    if (whole && (reading.cursor !== undefined ? exact !== undefined : startAt >= whole.lead - BACK)) {
+      startAt = exact ?? startAt;
+      reading.cursor = undefined;
       makeAhead(chapter, rest);
       loadBlob(whole.sound, whole.lead);
     } else {
@@ -230,6 +249,8 @@ export function dg_pause() {
   else audio.pause();
 }
 export function dg_seek(to) {
+  pendingCursor = undefined;
+  if (reading) reading.cursor = undefined;
   if (reading && (growing ? !reaches(growing, to) : to < base)) makeFrom(to);
   else if (!ready) startAt = to;
   else if (growing && to >= held) waitFor(to);
@@ -281,15 +302,16 @@ function listen() {
     if (!ready || audio.ended) return;
     // How long a chapter is isn't known until all of it is made.
     const secs = !growing ? base + audio.duration : growing.done ? growing.secs : NaN;
-    app.time(base + audio.currentTime, secs);
+    const pos = base + audio.currentTime;
+    app.time(pos, secs, reading ? cursorAt(growing?.cues ?? reading.cues, pos) : undefined);
   });
-  audio.addEventListener('playing', () => { if (ready) { app.playing(); tellPlace(); } });
+  audio.addEventListener('playing', () => { if (ready && wanted && !audio.paused) { app.playing(); tellPlace(); } });
   audio.addEventListener('waiting', () => { if (ready) app.waiting(); });
   audio.addEventListener('seeked', tellPlace);
   audio.addEventListener('ratechange', tellPlace);
   // The end of a track pauses too, and is told as its end.
   audio.addEventListener('pause', () => {
-    if (!ready || audio.ended) return;
+    if (!ready || audio.ended || !audio.paused) return;
     // A call or unplugged headphones pause it too, and it stays so until Play.
     wanted = false;
     app.paused();
@@ -333,7 +355,14 @@ function listen() {
   window.addEventListener('pagehide', () => app.hidden());
 }
 
+export function dg_theme(key, dark) {
+  try { localStorage.setItem('dogear.theme', key); } catch {}
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#101113' : '#faf9f5';
+}
+
 export function dg_start(calls) {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => calls.system_theme_changed());
   app = calls;
   listen();
 }
@@ -384,10 +413,6 @@ export function dg_art(url) {
   };
   image.onerror = () => app.art(url, new Uint8Array(), 0, 0);
   image.src = url.replace(/^http:\/\//, 'https://');
-}
-
-export function dg_asked_for_car() {
-  return new URLSearchParams(location.search).has('car');
 }
 
 // ---- the account, on a site that has them ----

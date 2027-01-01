@@ -180,7 +180,7 @@ pub fn playlist(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             (fa::TIMES, "out", true),
         ] {
             let (s, key, song) = (state.clone(), id.to_string(), at.clone());
-            let color = if can { theme::TEXT } else { theme::CARD_HI };
+            let color = if can { theme::text() } else { theme::card_hi() };
             let button = icon_button(
                 fonts,
                 44.0,

@@ -37,7 +37,7 @@ hands-on review:
 
 ## Steps
 
-1. **The prototype** (built): library, search, links, files, player, queue, car view, in a browser.
+1. **The prototype** (built): library, search, links, files, player and queue in a browser.
 2. **Try it in the car and on phones.** Three things only real devices can answer:
    - Does the sound keep going when the Tesla shifts into Drive? Its manual says browser audio
      continues when the browser is minimized; accounts of driving disagree. If it stops, the
@@ -58,7 +58,7 @@ hands-on review:
 ## Step 3 in detail
 
 - **What is kept:** shows followed (address, kind, title, speed), the place in each started episode,
-  and the queue. The car view belongs to the device. Episode lists are not kept, but an episode you
+  and the queue. Episode lists are not kept, but an episode you
   are in the middle of travels with its place, so it can be resumed before its show has been read.
 - **Merging:** the newest change of each entry wins, entry by entry, and something removed leaves a
   dated mark so that another device doesn't bring it back. `dogear-core/src/sync.rs` has the rules.

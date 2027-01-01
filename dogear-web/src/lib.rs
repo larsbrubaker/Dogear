@@ -7,8 +7,6 @@
 //! On a site with accounts the page also carries the library to the signed-in person's account,
 //! and each account has its own copy here, `<STORAGE_KEY>.account.<account>`.
 //!
-//! `?car` in the address opens the car view, so a car can keep that as its bookmark.
-//!
 //! On native targets the crate is empty.
 
 #![cfg(target_arch = "wasm32")]
@@ -37,6 +35,9 @@ fn account_storage(account: &str) -> LocalStorageSettings {
 #[wasm_bindgen(module = "/src/page.js")]
 extern "C" {
     fn dg_start(calls: Calls);
+    fn dg_theme(key: &str, dark: bool);
+    fn dg_preview(book: &str, id: &str) -> Vec<String>;
+    fn dg_text(book: &str, id: &str, ticket: u32);
     fn dg_play(
         media: &str,
         from: f64,
@@ -46,6 +47,7 @@ extern "C" {
         show: &str,
         art: &str,
         next: Vec<String>,
+        cursor: Option<f64>,
     );
     fn dg_resume();
     fn dg_pause();
@@ -59,7 +61,6 @@ extern "C" {
     fn dg_pick_files();
     fn dg_delete_file(key: &str);
 
-    fn dg_asked_for_car() -> bool;
     fn dg_watch_site();
     fn dg_send_sync(request: &str) -> bool;
     fn dg_sign_in();
@@ -84,8 +85,14 @@ pub struct Calls {
 
 #[wasm_bindgen]
 impl Calls {
-    pub fn time(&self, pos: f64, secs: f64) {
-        self.state.audio_time(pos, secs);
+    pub fn system_theme_changed(&self) {
+        self.state.system_theme_changed();
+    }
+    pub fn chapter_text(&self, ticket: u32, passages: Vec<String>) {
+        self.state.chapter_text(ticket, passages);
+    }
+    pub fn time(&self, pos: f64, secs: f64, cursor: Option<f64>) {
+        self.state.narrated_time(pos, secs, cursor);
     }
     pub fn playing(&self) {
         self.state.audio_playing();
@@ -162,6 +169,12 @@ struct WebPlatform {
 }
 
 impl Platform for WebPlatform {
+    fn load_theme(&self) -> Option<String> {
+        LocalStorageSettings::new("dogear.theme").load()
+    }
+    fn apply_theme(&self, key: &str, dark: bool) {
+        dg_theme(key, dark);
+    }
     fn now_ms(&self) -> i64 {
         js_sys::Date::now() as i64
     }
@@ -213,6 +226,12 @@ impl Platform for WebPlatform {
     fn load_art(&self, url: &str) {
         dg_art(url);
     }
+    fn preview_text(&self, book: &str, id: &str) -> Vec<String> {
+        dg_preview(book, id)
+    }
+    fn request_text(&self, book: &str, id: &str, ticket: u32) {
+        dg_text(book, id, ticket);
+    }
     fn play(&self, track: &Track) {
         dg_play(
             &track.media,
@@ -223,6 +242,7 @@ impl Platform for WebPlatform {
             &track.show,
             &track.art,
             track.next.clone(),
+            track.cursor,
         );
     }
     fn resume(&self) {
@@ -274,9 +294,6 @@ pub fn main() -> Result<(), JsValue> {
         let state = AppState::new(Rc::new(WebPlatform {
             storage: LocalStorageSettings::new(STORAGE_KEY),
         }));
-        if dg_asked_for_car() {
-            state.set_car_view(true);
-        }
         dg_start(Calls {
             state: state.clone(),
         });

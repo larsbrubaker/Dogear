@@ -22,7 +22,7 @@ const PREFIX = 'read:';
 
 export function keepReadingsIn(store) { files = store; }
 
-// The chapter if it is here: `{ sound, lead }`, or null.
+// The chapter if it is here: `{ sound, lead, cues }`, or null.
 export async function kept(media) {
   const it = loose.get(media)
     ?? await files('readonly', (store) => store.get(PREFIX + media)).catch(() => null)
@@ -50,7 +50,7 @@ async function drop(gone) {
 function job(media, at = 0, of = 0) {
   let it = jobs.get(media);
   if (!it) {
-    it = { at, of, lead: 0, asked: false, started: false, sound: [], secs: 0, done: false, failed: false, percent: null, changed() {}, stop: new AbortController() };
+    it = { at, of, lead: 0, asked: false, started: false, sound: [], cues: [], secs: 0, done: false, failed: false, percent: null, changed() {}, stop: new AbortController() };
     jobs.set(media, it);
   }
   return it;
@@ -60,7 +60,7 @@ function job(media, at = 0, of = 0) {
 const NEAR = 120;
 // Whether this job will soon have made the sound at `to`. One not begun is told to begin there.
 export function reaches(it, to) {
-  if (!it.started) { it.at = to; return true; }
+  if (!it.started) { it.at = to; it.cursor = undefined; return true; }
   return to >= it.lead && to <= it.secs + NEAR;
 }
 
@@ -94,7 +94,7 @@ async function work() {
     }
     if (it.done) {
       const whole = window.dogearReader.wav(it.sound);
-      const made = it.lead > 0 ? { sound: whole, lead: it.lead } : whole;
+      const made = { sound: whole, lead: it.lead, cues: it.cues };
       loose.delete(next);
       navigator.storage?.persist?.().catch(() => {});
       // First, for the room.
@@ -111,11 +111,15 @@ async function work() {
 
 // Make `media`, from about `at` of its `of` seconds, then `next`, though some of it may be here.
 // Returns the job that is making `media`.
-export function make(media, next, at, of) {
+export function make(media, next, at, of, cursor) {
   line = [media, ...next];
   for (const other of [...jobs.keys()]) if (other !== media) abandon(other);
-  if (jobs.has(media) && !reaches(jobs.get(media), at)) abandon(media);
+  const current = jobs.get(media);
+  if (current && (cursor !== undefined
+    ? current.started && (!current.cues.length || cursor < current.cues[0].index || cursor >= current.cues.at(-1).index + 1)
+    : !reaches(current, at))) abandon(media);
   const it = job(media, at, of);
+  if (!it.started) it.cursor = cursor;
   it.asked = true;
   work();
   return it;
@@ -133,4 +137,24 @@ export function dg_forget_reading(book) {
   line = line.filter((media) => !ofBook(media));
   for (const media of [...jobs.keys()]) if (ofBook(media)) abandon(media);
   drop(ofBook);
+}
+
+// A cursor is a passage number plus the fraction heard within it. The chapter clock
+// includes lead, even when the beginning of a chapter hasn't been synthesized.
+export function cursorAt(cues, seconds) {
+  if (!cues?.length || seconds < cues[0].start) return undefined;
+  let lo = 0, hi = cues.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (cues[mid].end <= seconds) lo = mid + 1;
+    else hi = mid;
+  }
+  const cue = cues[lo];
+  if (cue && cue.end > cue.start) return cue.index + (seconds - cue.start) / (cue.end - cue.start);
+}
+
+export function secondsAt(cues, cursor) {
+  if (!cues?.length || !Number.isFinite(cursor)) return undefined;
+  const cue = cues[Math.floor(cursor) - cues[0].index];
+  if (cue) return cue.start + (cursor - cue.index) * (cue.end - cue.start);
 }

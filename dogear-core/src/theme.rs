@@ -1,19 +1,31 @@
-//! The app's colours: near-black, quiet cards, and one amber accent, the colour of a page
-//! corner by lamplight. Dim enough for a car at night, with text bright enough for daylight.
-
-use agg_gui::theme::{set_visuals, Visuals};
+//! Dog Ear uses AGG's light and dark visuals, with amber controls in both.
+use agg_gui::theme::{current_visuals, set_visuals, ThemePreference, Visuals};
 use agg_gui::Color;
 
-pub const BG: Color = Color::from_rgb8(0x10, 0x11, 0x13);
-pub const CARD: Color = Color::from_rgb8(0x1b, 0x1d, 0x21);
-pub const CARD_HI: Color = Color::from_rgb8(0x2a, 0x2d, 0x33);
-pub const LINE: Color = Color::from_rgb8(0x33, 0x37, 0x3f);
-pub const TEXT: Color = Color::from_rgb8(0xf5, 0xf5, 0xf6);
-pub const TEXT_DIM: Color = Color::from_rgb8(0xa6, 0xaa, 0xb3);
-pub const ACCENT: Color = Color::from_rgb8(0xf5, 0xb8, 0x3d);
-pub const ACCENT_DEEP: Color = Color::from_rgb8(0xd6, 0x9a, 0x22);
-/// Text and icons on the accent.
+pub const GOLD: Color = Color::from_rgb8(0xf5, 0xb8, 0x3d);
 pub const ON_ACCENT: Color = Color::from_rgb8(0x1c, 0x15, 0x04);
+
+pub fn bg() -> Color {
+    current_visuals().bg_color
+}
+pub fn card() -> Color {
+    current_visuals().widget_bg
+}
+pub fn card_hi() -> Color {
+    current_visuals().widget_bg_hovered
+}
+pub fn line() -> Color {
+    current_visuals().widget_stroke
+}
+pub fn text() -> Color {
+    current_visuals().text_color
+}
+pub fn text_dim() -> Color {
+    current_visuals().text_dim
+}
+pub fn accent() -> Color {
+    current_visuals().accent
+}
 
 /// Cloth-binding colours for shows without a picture.
 pub const COVERS: [Color; 8] = [
@@ -27,20 +39,24 @@ pub const COVERS: [Color; 8] = [
     Color::from_rgb8(0x4b, 0x55, 0x63),
 ];
 
-/// agg-gui's dark look in the app's colours, so its own widgets blend in.
-pub fn install_visuals() {
-    let mut v = Visuals::dark();
-    v.bg_color = BG;
-    v.panel_fill = BG;
-    v.window_fill = CARD;
-    v.text_color = TEXT;
-    v.text_dim = TEXT_DIM;
-    v.accent = ACCENT;
-    v.accent_hovered = Color::from_rgb8(0xff, 0xc9, 0x5c);
-    v.accent_pressed = ACCENT_DEEP;
-    v.accent_focus = ACCENT.with_alpha(0.6);
-    v.widget_bg = CARD;
-    v.widget_bg_hovered = CARD_HI;
-    v.widget_stroke = LINE;
+pub fn install_visuals(preference: ThemePreference) -> bool {
+    let mut v = Visuals::for_preference(preference);
+    let dark = v.is_dark();
+    let rgb = Color::from_rgb8;
+    let choose = |night, day| if dark { night } else { day };
+    v.bg_color = choose(rgb(16, 17, 19), rgb(250, 249, 245));
+    v.panel_fill = v.bg_color;
+    v.window_fill = choose(rgb(27, 29, 33), rgb(240, 238, 232));
+    v.text_color = choose(rgb(245, 245, 246), rgb(34, 32, 29));
+    v.text_dim = choose(rgb(166, 170, 179), rgb(91, 88, 82));
+    // Amber ink needs more contrast on paper than the fill behind a black play icon.
+    v.accent = choose(GOLD, rgb(137, 78, 4));
+    v.accent_hovered = choose(rgb(255, 201, 92), rgb(111, 61, 2));
+    v.accent_pressed = choose(rgb(214, 154, 34), rgb(92, 52, 3));
+    v.accent_focus = v.accent.with_alpha(0.6);
+    v.widget_bg = v.window_fill;
+    v.widget_bg_hovered = choose(rgb(42, 45, 51), rgb(228, 224, 215));
+    v.widget_stroke = choose(rgb(51, 55, 63), rgb(209, 205, 196));
     set_visuals(v);
+    dark
 }

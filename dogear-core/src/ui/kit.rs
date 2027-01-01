@@ -166,11 +166,11 @@ pub fn fill_round(ctx: &mut dyn DrawCtx, r: Rect, radius: f64, color: Color) {
 
 /// A bar filled to `part` (0 to 1).
 pub fn draw_bar(ctx: &mut dyn DrawCtx, r: Rect, part: f64) {
-    fill_round(ctx, r, r.height / 2.0, theme::LINE);
+    fill_round(ctx, r, r.height / 2.0, theme::line());
     let part = part.clamp(0.0, 1.0);
     if part > 0.0 {
         let filled = Rect::new(r.x, r.y, (r.width * part).max(r.height), r.height);
-        fill_round(ctx, filled, r.height / 2.0, theme::ACCENT);
+        fill_round(ctx, filled, r.height / 2.0, theme::accent());
     }
 }
 
@@ -307,6 +307,8 @@ pub struct Painted {
     width: Option<f64>,
     height: f64,
     draw: Paint,
+    swipe: Option<Box<dyn Fn(bool)>>,
+    pressed: Option<(f64, f64)>,
 }
 
 impl Painted {
@@ -318,7 +320,13 @@ impl Painted {
             width: None,
             height,
             draw: Box::new(draw),
+            swipe: None,
+            pressed: None,
         }
+    }
+    pub fn with_swipe(mut self, turn: impl Fn(bool) + 'static) -> Self {
+        self.swipe = Some(Box::new(turn));
+        self
     }
     pub fn with_width(mut self, width: f64) -> Self {
         self.width = Some(width);
@@ -339,8 +347,32 @@ impl Widget for Painted {
     fn paint(&mut self, ctx: &mut dyn DrawCtx) {
         (self.draw)(ctx, Size::new(self.bounds.width, self.bounds.height));
     }
-    fn on_event(&mut self, _event: &Event) -> EventResult {
-        EventResult::Ignored
+    fn on_event(&mut self, event: &Event) -> EventResult {
+        let Some(turn) = &self.swipe else {
+            return EventResult::Ignored;
+        };
+        match event {
+            Event::MouseDown {
+                button: MouseButton::Left,
+                pos,
+                ..
+            } => self.pressed = Some((pos.x, pos.y)),
+            Event::MouseUp {
+                button: MouseButton::Left,
+                pos,
+                ..
+            } => {
+                if let Some((x, y)) = self.pressed.take() {
+                    let dx = pos.x - x;
+                    if dx.abs() > 44. && dx.abs() > (pos.y - y).abs() * 1.5 {
+                        turn(dx < 0.);
+                    }
+                }
+            }
+            Event::MouseCaptureLost => self.pressed = None,
+            _ => return EventResult::Ignored,
+        }
+        EventResult::Consumed
     }
 }
 
@@ -421,14 +453,9 @@ pub fn play_button(state: &AppState, fonts: &Fonts, diameter: f64) -> Clickable 
         )
     };
     let name = if state.is_playing() { "Pause" } else { "Play" };
-    icon_button(
-        fonts,
-        diameter,
-        Some(theme::ACCENT),
-        icon,
-        name,
-        move || tap.toggle(),
-    )
+    icon_button(fonts, diameter, Some(theme::GOLD), icon, name, move || {
+        tap.toggle()
+    })
 }
 
 /// A round arrow with the number of seconds it skips.
@@ -445,13 +472,13 @@ pub fn skip_button(state: &AppState, fonts: &Fonts, diameter: f64, forward: bool
             ctx,
             Rect::new(0.0, 0.0, size.width, size.height),
             diameter / 2.0,
-            theme::CARD,
+            theme::card(),
         );
         let icon = if forward { fa::REPEAT } else { fa::UNDO };
         let x = size.width / 2.0;
         draw_text(
             ctx,
-            Style::new(&ui, diameter * 0.3, theme::TEXT),
+            Style::new(&ui, diameter * 0.3, theme::text()),
             &icon.to_string(),
             x,
             size.height * 0.63,
@@ -459,7 +486,7 @@ pub fn skip_button(state: &AppState, fonts: &Fonts, diameter: f64, forward: bool
         );
         draw_text(
             ctx,
-            Style::new(&bold, diameter * 0.2, theme::TEXT),
+            Style::new(&bold, diameter * 0.2, theme::text()),
             &format!("{secs}"),
             x,
             size.height * 0.3,
@@ -491,9 +518,9 @@ pub fn text_button(
     let (font, words) = (Arc::clone(&fonts.bold), text.to_string());
     let child = Painted::new(48.0, move |ctx, size| {
         let (fill, color) = if accent {
-            (theme::ACCENT, theme::ON_ACCENT)
+            (theme::GOLD, theme::ON_ACCENT)
         } else {
-            (theme::CARD_HI, theme::TEXT)
+            (theme::card_hi(), theme::text())
         };
         fill_round(
             ctx,
@@ -525,8 +552,6 @@ pub struct SeekBar {
     base: WidgetBase,
     state: AppState,
     fonts: Fonts,
-    /// Bigger, for the car.
-    scale: f64,
     /// Whether the pages stand on it, turning amber up to where you are.
     pages: bool,
     /// Where the finger is, while dragging.
@@ -534,14 +559,13 @@ pub struct SeekBar {
 }
 
 impl SeekBar {
-    pub fn new(state: &AppState, fonts: &Fonts, scale: f64) -> Self {
+    pub fn new(state: &AppState, fonts: &Fonts) -> Self {
         Self {
             bounds: Rect::default(),
             children: Vec::new(),
             base: WidgetBase::new().with_h_anchor(HAnchor::STRETCH),
             state: state.clone(),
             fonts: fonts.clone(),
-            scale,
             pages: false,
             held: None,
         }
@@ -586,43 +610,55 @@ impl Widget for SeekBar {
     widget_common!("SeekBar");
     fn layout(&mut self, available: Size) -> Size {
         let pages = self.pages_height(available.width);
-        Size::new(available.width, 56.0 * self.scale + pages)
+        Size::new(available.width, 56.0 + pages)
     }
     fn paint(&mut self, ctx: &mut dyn DrawCtx) {
-        let (w, s) = (self.bounds.width, self.scale);
+        let w = self.bounds.width;
         let secs = self.state.duration();
         let pos = self.held.map_or(self.state.position(), |part| part * secs);
         let part = if secs > 0.0 { pos / secs } else { 0.0 };
         // Up from the bottom: the times, the bar, and the pages standing on it.
-        let y = 38.0 * s;
+        let y = 38.0;
         if self.pages {
-            self.draw_pages(ctx, y + 3.0 * s, part);
+            self.draw_pages(ctx, y + 3.0, part);
         }
-        draw_bar(ctx, Rect::new(0.0, y - 3.0 * s, w, 6.0 * s), part);
-        let r = if self.held.is_some() { 11.0 } else { 8.0 } * s;
-        ctx.set_fill_color(theme::TEXT);
+        draw_bar(ctx, Rect::new(0.0, y - 3.0, w, 6.0), part);
+        let r = if self.held.is_some() { 11.0 } else { 8.0 };
+        ctx.set_fill_color(theme::text());
         ctx.begin_path();
         ctx.circle((w * part).clamp(r, (w - r).max(r)), y, r);
         ctx.fill();
-        let style = Style::new(&self.fonts.ui, 13.0 * s, theme::TEXT_DIM);
+        let style = Style::new(&self.fonts.ui, 13.0, theme::text_dim());
+        if let Some((chapter, book)) = self.state.book_line(pos) {
+            let left = (secs - pos).max(0.) / self.state.speed();
+            let line = if secs > 0. {
+                format!(
+                    "{chapter} · {} · {} left",
+                    crate::dates::position(pos),
+                    crate::dates::length(left)
+                )
+            } else {
+                format!("{chapter} · {}", crate::dates::position(pos))
+            };
+            let room = w - width(ctx, style, &book) - 10.;
+            let line = cut(ctx, style, &line, room);
+            draw_text(ctx, style, &line, 0., 9., Align::Left);
+            draw_text(ctx, style, &book, w, 9., Align::Right);
+            return;
+        }
         draw_text(
             ctx,
             style,
             &crate::dates::position(pos),
             0.0,
-            9.0 * s,
+            9.0,
             Align::Left,
         );
         if secs > 0.0 {
             // What is left at the speed it is playing: when you'll be done.
             let left = (secs - pos).max(0.0) / self.state.speed();
             let words = format!("{} left", crate::dates::length(left));
-            draw_text(ctx, style, &words, w, 9.0 * s, Align::Right);
-        }
-        // Between them, the same of the whole book; the car stays plain.
-        if let Some(left) = self.state.book_left().filter(|_| self.pages) {
-            let words = format!("Book: {} left", crate::book_time::about(left));
-            draw_text(ctx, style, &words, w / 2.0, 9.0 * s, Align::Center);
+            draw_text(ctx, style, &words, w, 9.0, Align::Right);
         }
     }
     fn on_event(&mut self, event: &Event) -> EventResult {

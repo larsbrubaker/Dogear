@@ -9,11 +9,11 @@ fn main() -> std::io::Result<()> {
         let s = f64::from(size);
         let mut fb = Framebuffer::new(size, size);
         let mut ctx = GfxCtx::new(&mut fb);
-        ctx.clear(theme::BG);
+        ctx.clear(Color::from_rgb8(16, 17, 19));
         // Inside the middle 80%, which is all a phone's mask is sure to keep.
         let (left, right, low, high) = (s * 0.25, s * 0.75, s * 0.2, s * 0.8);
         let fold = s * 0.17;
-        ctx.set_fill_color(theme::ACCENT);
+        ctx.set_fill_color(theme::GOLD);
         ctx.begin_path();
         ctx.move_to(left, low);
         ctx.line_to(right, low);
@@ -22,7 +22,7 @@ fn main() -> std::io::Result<()> {
         ctx.line_to(left, high);
         ctx.close_path();
         ctx.fill();
-        ctx.set_fill_color(theme::ACCENT.lerp(Color::white(), 0.6));
+        ctx.set_fill_color(theme::GOLD.lerp(Color::white(), 0.6));
         ctx.begin_path();
         ctx.move_to(right - fold, high);
         ctx.line_to(right, high - fold);

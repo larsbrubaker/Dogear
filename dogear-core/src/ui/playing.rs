@@ -30,7 +30,7 @@ pub fn tabs(ui: &Ui) -> Box<dyn Widget> {
     let mut row = FlexRow::new()
         .with_h_anchor(HAnchor::STRETCH)
         .with_gap(0.0)
-        .with_background(theme::CARD);
+        .with_background(theme::card());
     let on = ui.state.tab();
     for (to, icon, name) in [
         (Screen::Home, fa::BOOKMARK, "Continue"),
@@ -38,9 +38,9 @@ pub fn tabs(ui: &Ui) -> Box<dyn Widget> {
         (Screen::Add, fa::PLUS, "Add"),
     ] {
         let color = if on == to {
-            theme::ACCENT
+            theme::accent()
         } else {
-            theme::TEXT_DIM
+            theme::text_dim()
         };
         let (font, bold, s) = (
             Arc::clone(&ui.fonts.ui),
@@ -91,14 +91,21 @@ pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
             &state,
             &fonts,
             Rect::new(12.0, 11.0, 46.0, 46.0),
-            theme::CARD,
+            theme::card(),
         );
         let (x, room) = (70.0, size.width - 76.0);
-        let style = Style::new(&fonts.bold, 14.5, theme::TEXT);
+        let style = Style::new(&fonts.bold, 14.5, theme::text());
         let text = cut(ctx, style, &title, room);
         draw_text(ctx, style, &text, x, 43.0, Align::Left);
-        let style = Style::new(&fonts.ui, 12.5, theme::TEXT_DIM);
-        let second = state.readying().unwrap_or_else(|| cover.title.clone());
+        let style = Style::new(&fonts.ui, 12.5, theme::text_dim());
+        let second = state.readying().unwrap_or_else(|| {
+            if let Some((ch, book)) = state.book_line(state.position()) {
+                let pct = 100. * state.position() / state.duration().max(1.);
+                format!("{ch} · {pct:.0}%   ·   {book}")
+            } else {
+                cover.title.clone()
+            }
+        });
         let text = cut(ctx, style, &second, room);
         draw_text(ctx, style, &text, x, 23.0, Align::Left);
     });
@@ -119,7 +126,7 @@ pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
     let row = FlexRow::new()
         .with_h_anchor(HAnchor::STRETCH)
         .with_gap(0.0)
-        .with_background(theme::CARD)
+        .with_background(theme::card())
         .add_flex(Box::new(words), 1.0)
         .add(Box::new(button));
     Some(Box::new(
@@ -146,9 +153,13 @@ fn pill(
             ctx,
             Rect::new(0.0, 0.0, size.width, size.height),
             22.0,
-            theme::CARD,
+            theme::card(),
         );
-        let style = Style::new(&font, 14.0, if on { theme::ACCENT } else { theme::TEXT });
+        let style = Style::new(
+            &font,
+            14.0,
+            if on { theme::accent() } else { theme::text() },
+        );
         draw_text(
             ctx,
             style,
@@ -169,8 +180,8 @@ pub fn speed_controls(ui: &Ui) -> FlexRow {
         Box::new(icon_button(
             &ui.fonts,
             44.0,
-            Some(theme::CARD),
-            move || (icon, theme::TEXT),
+            Some(theme::card()),
+            move || (icon, theme::text()),
             name,
             move || s.set_speed(s.speed() + by),
         ))
@@ -205,9 +216,19 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
         );
     };
 
+    let narrated = show.read_aloud().is_some();
+    if narrated {
+        column = column.add(super::reader::modes(ui));
+        if state.book_mode() != crate::state::BookMode::Listen {
+            return super::reader::page(ui, size, Cover::of(show), column);
+        }
+    }
+    let edge = show.kind == Kind::Book && state.book_map().is_some();
+    // Reserve the extra header height for the page edges and the mode buttons.
+    let controls = 560. + if narrated { 44. } else { 0. } + if edge { 16. } else { 0. };
     let side = (size.width - 96.0)
-        .min(size.height - 560.0)
-        .clamp(120.0, 380.0);
+        .min(size.height - controls)
+        .clamp(104.0, 380.0);
     let (cover, s, f) = (Cover::of(show), state.clone(), fonts.clone());
     let art = Painted::new(side, move |ctx, size| {
         cover.draw(
@@ -215,7 +236,7 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             &s,
             &f,
             Rect::new(0.0, 0.0, size.width, size.height),
-            theme::BG,
+            theme::bg(),
         );
         if s.readying().is_some() {
             // Something to look at while there is nothing to hear.
@@ -231,35 +252,44 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
         move || s.open(Screen::Show(to.clone())),
     )));
 
-    let (title, name, f, now) = (
-        episode.title.clone(),
-        match state.playing_list() {
-            Some(list) => format!("{list} \u{b7} {}", show.title),
-            None => show.title.clone(),
-        },
-        fonts.clone(),
-        state.clone(),
-    );
-    column = column.add(Box::new(
-        Painted::new(76.0, move |ctx, size| {
-            let style = Style::new(&f.bold, 20.0, theme::TEXT);
-            let lines = wrap(ctx, style, &title, size.width, 2);
-            let mut y = 62.0;
-            for line in &lines {
-                draw_text(ctx, style, line, size.width / 2.0, y, Align::Center);
-                y -= 25.0;
-            }
-            let style = Style::new(&f.ui, 14.0, theme::TEXT_DIM);
-            let name = now.readying().unwrap_or_else(|| name.clone());
-            let name = cut(ctx, style, &name, size.width);
-            draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);
-        })
-        .with_margin(margin(0.0, 10.0)),
-    ));
+    if edge {
+        column = column.add(super::book_edge::header(
+            ui,
+            Cover::of(show),
+            Default::default(),
+            false,
+        ));
+    } else {
+        let (title, name, f, now) = (
+            episode.title.clone(),
+            match state.playing_list() {
+                Some(list) => format!("{list} \u{b7} {}", show.title),
+                None => show.title.clone(),
+            },
+            fonts.clone(),
+            state.clone(),
+        );
+        column = column.add(Box::new(
+            Painted::new(76.0, move |ctx, size| {
+                let style = Style::new(&f.bold, 20.0, theme::text());
+                let lines = wrap(ctx, style, &title, size.width, 2);
+                let mut y = 62.0;
+                for line in &lines {
+                    draw_text(ctx, style, line, size.width / 2.0, y, Align::Center);
+                    y -= 25.0;
+                }
+                let style = Style::new(&f.ui, 14.0, theme::text_dim());
+                let name = now.readying().unwrap_or_else(|| name.clone());
+                let name = cut(ctx, style, &name, size.width);
+                draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);
+            })
+            .with_margin(margin(0.0, 10.0)),
+        ));
+    }
     if let Some(words) = state.notice() {
         column = column.add(note(fonts, &words));
     }
-    column = column.add(Box::new(SeekBar::new(state, fonts, 1.0).with_pages()));
+    column = column.add(Box::new(SeekBar::new(state, fonts).with_pages()));
 
     let buttons = FlexRow::new()
         .with_fit_width(true)
@@ -322,7 +352,7 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
     let page = ui.page("playing", size.width, column);
     Box::new(
         FlexColumn::new()
-            .with_background(theme::BG)
+            .with_background(theme::bg())
             .with_h_anchor(HAnchor::STRETCH)
             .with_v_anchor(VAnchor::STRETCH)
             .add_flex(page, 1.0),

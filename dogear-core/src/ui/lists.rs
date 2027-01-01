@@ -85,9 +85,9 @@ fn sign(ui: &Ui, text: &str) -> Painted {
             ctx.draw_image_rgba_arc(&rgba, w, h, 0.0, y, SIDE, SIDE);
         }
         let x = SIDE + 14.0;
-        let name = Style::new(&font, 15.0, theme::ACCENT);
+        let name = Style::new(&font, 15.0, theme::accent());
         draw_text(ctx, name, APP_TITLE, x, size.height * 0.82, Align::Left);
-        let style = Style::new(&font, 27.0, theme::TEXT);
+        let style = Style::new(&font, 27.0, theme::text());
         let text = cut(ctx, style, &text, size.width - x);
         draw_text(ctx, style, &text, x, size.height * 0.35, Align::Left);
     })
@@ -102,7 +102,7 @@ fn small_sign(ui: &Ui) -> Painted {
         if let Art::Ready(rgba, w, h) = state.art(LOGO) {
             ctx.draw_image_rgba_arc(&rgba, w, h, 4.0, middle - SIDE / 2.0, SIDE, SIDE);
         }
-        let style = Style::new(&font, 17.0, theme::TEXT);
+        let style = Style::new(&font, 17.0, theme::text());
         draw_text(ctx, style, APP_TITLE, SIDE + 14.0, middle, Align::Left);
     })
 }
@@ -145,19 +145,7 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
 /// What you are in the middle of, your queue, and what is new from shows you chose.
 pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    let s = state.clone();
-    let car = icon_button(
-        fonts,
-        48.0,
-        Some(theme::CARD),
-        || (fa::CAR, theme::TEXT),
-        "Car view",
-        move || s.set_car_view(true),
-    );
-    let top = FlexRow::new()
-        .with_h_anchor(HAnchor::STRETCH)
-        .add_flex(Box::new(sign(ui, "Continue")), 1.0)
-        .add(Box::new(car));
+    let top = sign(ui, "Continue");
     let mut column = notice(ui, FlexColumn::new().add(Box::new(top.with_margin(BELOW))));
 
     let (started, queue, new) = {
@@ -254,6 +242,21 @@ pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
     }
     drop(library);
     column = playlists::part(ui, column);
+    use agg_gui::ThemePreference::{Dark, Light, System};
+    let mut choices = FlexRow::new().with_h_anchor(HAnchor::STRETCH).with_gap(6.);
+    for (name, pref) in [("System", System), ("Light", Light), ("Dark", Dark)] {
+        let state = ui.state.clone();
+        let selected = state.theme_preference() == pref;
+        choices = choices.add_flex(
+            Box::new(text_button(&ui.fonts, name, selected, move || {
+                state.set_theme(pref)
+            })),
+            1.,
+        );
+    }
+    column = column
+        .add(heading(&ui.fonts, "Appearance"))
+        .add(Box::new(choices));
     column = column.add(Box::new(Painted::new(22.0, |_, _| {})));
     ui.page("library", width, keeping(ui, column))
 }
@@ -269,18 +272,42 @@ pub fn top(ui: &Ui, icon: char, name: &str) -> Box<dyn Widget> {
     let back = icon_button(
         &ui.fonts,
         44.0,
-        Some(theme::CARD),
-        move || (icon, theme::TEXT),
+        Some(theme::card()),
+        move || (icon, theme::text()),
         name,
         move || s.back(),
     );
-    Box::new(
-        FlexRow::new()
-            .with_h_anchor(HAnchor::STRETCH)
-            .with_margin(BELOW)
-            .add(Box::new(back))
-            .add_flex(Box::new(small_sign(ui)), 1.0),
-    )
+    let mut row = FlexRow::new()
+        .with_h_anchor(HAnchor::STRETCH)
+        .with_margin(BELOW)
+        .add(Box::new(back))
+        .add_flex(Box::new(small_sign(ui)), 1.);
+    if ui.state.screen() == Screen::Playing {
+        if let Some(ch) = ui.state.previous_location() {
+            let state = ui.state.clone();
+            let label = format!("{}  Ch. {ch}", fa::UNDO);
+            let font = ui.fonts.bold.clone();
+            let button = Painted::new(44., move |ctx, size| {
+                fill_round(ctx, Rect::new(0., 0., size.width, 44.), 22., theme::card());
+                draw_text(
+                    ctx,
+                    Style::new(&font, 14., theme::accent()),
+                    &label,
+                    size.width / 2.,
+                    22.,
+                    Align::Center,
+                );
+            })
+            .with_width(105.);
+            row = row.add(Box::new(tappable(
+                button,
+                22.,
+                "Return to previous position",
+                move || state.return_to_location(),
+            )));
+        }
+    }
+    Box::new(row)
 }
 
 /// A button for what can't be undone: `words`, then, for a while, `warning`, and the second tap
@@ -302,11 +329,11 @@ pub fn twice(
     let (ask, bold) = (asked.clone(), Arc::clone(&ui.fonts.bold));
     let button = Painted::new(48.0, move |ctx, size| {
         let all = Rect::new(0.0, 0.0, size.width, size.height);
-        fill_round(ctx, all, 14.0, theme::CARD);
+        fill_round(ctx, all, 14.0, theme::card());
         let (words, color) = if ask() {
-            (warning, theme::ACCENT)
+            (warning, theme::accent())
         } else {
-            (words, theme::TEXT_DIM)
+            (words, theme::text_dim())
         };
         let (style, x, y) = (
             Style::new(&bold, 15.0, color),
@@ -351,16 +378,16 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     column = column.add(Box::new(
         Painted::new(132.0, move |ctx, size| {
             let side = size.height;
-            cover.draw(ctx, &s, &f, Rect::new(0.0, 0.0, side, side), theme::BG);
+            cover.draw(ctx, &s, &f, Rect::new(0.0, 0.0, side, side), theme::bg());
             let (x, room) = (side + 16.0, size.width - side - 16.0);
-            let style = Style::new(&f.bold, 21.0, theme::TEXT);
+            let style = Style::new(&f.bold, 21.0, theme::text());
             let lines = wrap(ctx, style, &cover.title, room, 3);
             let mut y = size.height / 2.0 + (lines.len() as f64 * 26.0) / 2.0;
             for line in &lines {
                 draw_text(ctx, style, line, x, y, Align::Left);
                 y -= 26.0;
             }
-            let style = Style::new(&f.ui, 14.0, theme::TEXT_DIM);
+            let style = Style::new(&f.ui, 14.0, theme::text_dim());
             let author = cut(ctx, style, &cover.author, room);
             draw_text(ctx, style, &author, x, y, Align::Left);
             if let Some(long) = &long {
@@ -372,6 +399,19 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     ));
 
     if show.read_aloud().is_some() {
+        let here = library
+            .current
+            .clone()
+            .filter(|at| at.show == id)
+            .or_else(|| library.in_progress().into_iter().find(|at| at.show == id));
+        if let Some(at) =
+            here.or_else(|| show.episodes.first().map(|ep| EpisodeRef::new(id, &ep.id)))
+        {
+            let state = state.clone();
+            column = column.add(Box::new(
+                text_button(fonts, "Read", false, move || state.read_book(&at)).with_margin(BELOW),
+            ));
+        }
         column = voices(ui, show, column);
     }
     let count = show.episodes.len();
@@ -469,7 +509,7 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         fonts,
         44.0,
         None,
-        || (fa::TIMES, theme::TEXT_DIM),
+        || (fa::TIMES, theme::text_dim()),
         "Clear the search",
         move || {
             words.borrow_mut().clear();
@@ -495,7 +535,7 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
     let go = icon_button(
         fonts,
         48.0,
-        Some(theme::ACCENT),
+        Some(theme::GOLD),
         || (fa::SEARCH, theme::ON_ACCENT),
         "Search",
         move || {
@@ -602,13 +642,13 @@ fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
             let (s, tap) = (state.clone(), state.clone());
             let icon = move || {
                 if s.sampled() == Some(voice.id) {
-                    (fa::STOP, theme::ACCENT)
+                    (fa::STOP, theme::accent())
                 } else {
-                    (fa::PLAY, theme::TEXT)
+                    (fa::PLAY, theme::text())
                 }
             };
             let name = format!("Hear {}", voice.name);
-            let hear = icon_button(fonts, 44.0, Some(theme::CARD), icon, &name, move || {
+            let hear = icon_button(fonts, 44.0, Some(theme::card()), icon, &name, move || {
                 tap.sample_voice(voice.id)
             });
             let (s, id) = (state.clone(), show.id.clone());

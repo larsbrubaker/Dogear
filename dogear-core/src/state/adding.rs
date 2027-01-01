@@ -188,6 +188,7 @@ impl AppState {
     }
 
     pub fn unfollow(&self, id: &str) {
+        self.clear_previous_location(id);
         if self.current().is_some_and(|at| at.show == id) {
             self.let_go();
         }

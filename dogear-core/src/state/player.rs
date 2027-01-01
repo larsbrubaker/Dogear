@@ -35,7 +35,7 @@ pub(super) struct Playback {
     waiting: Cell<bool>,
     /// The platform holds the current track (after a reload it doesn't).
     loaded: Cell<bool>,
-    pos: Cell<f64>,
+    pub(super) pos: Cell<f64>,
     secs: Cell<f64>,
     saved_ms: Cell<i64>,
     sleep: Cell<Sleep>,
@@ -72,11 +72,13 @@ impl AppState {
     pub(super) fn show_saved_place(&self) {
         let library = self.library();
         let Some(at) = library.current.clone() else {
+            self.0.reader.cursor.set(None);
             self.0.playback.pos.set(0.0);
             self.0.playback.secs.set(0.0);
             return;
         };
         let progress = library.progress(&at);
+        self.0.reader.cursor.set(library.cursor(&at));
         self.0.playback.pos.set(progress.pos);
         let secs = match library.find(&at) {
             Some((show, episode)) => library.secs_of(show, episode),
@@ -109,13 +111,21 @@ impl AppState {
     }
 
     fn start(&self, at: &EpisodeRef) {
+        self.load_track(at, false);
+    }
+    pub(super) fn start_at_bookmark(&self, at: &EpisodeRef) {
+        self.load_track(at, true);
+    }
+    fn load_track(&self, at: &EpisodeRef, explicit: bool) {
         let now = self.now_ms();
         let mut library = self.0.library.borrow_mut();
         let progress = library.progress(at);
         let Some((show, episode)) = library.find(at) else {
             return;
         };
+        let cursor = library.cursor(at);
         let start = match show.kind {
+            _ if explicit || cursor.is_some() => progress.pos,
             Kind::Album if progress.done => 0.0,
             Kind::Album => progress.pos,
             _ => resume_at(progress, now),
@@ -132,6 +142,7 @@ impl AppState {
             None => Vec::new(),
         };
         let track = Track {
+            cursor,
             media: with_voice(&episode.media, &show.voice),
             next,
             start,
@@ -141,7 +152,15 @@ impl AppState {
             show: show.title.clone(),
             art: show.art.clone(),
         };
-        library.hold(at);
+        if library.modes.get(&at.show) == Some(&super::BookMode::Read) {
+            library
+                .modes
+                .insert(at.show.clone(), super::BookMode::Listen);
+        }
+        self.0.reader.cursor.set(cursor);
+        if !explicit {
+            library.hold(at);
+        }
         drop(library);
         let playback = &self.0.playback;
         playback.pos.set(start);
@@ -160,11 +179,19 @@ impl AppState {
     pub fn toggle(&self) {
         let playback = &self.0.playback;
         let Some(at) = self.current() else { return };
+        if self.book_mode() == super::BookMode::Read {
+            self.set_book_mode(super::BookMode::Along);
+            return;
+        }
         if playback.playing.get() {
             self.0.platform.pause();
         } else if playback.loaded.get() {
             let back = resume_at(self.library().progress(&at), self.now_ms());
-            if back < playback.pos.get() && back > 0.0 && !self.is_music(&at) {
+            if self.0.reader.cursor.get().is_none()
+                && back < playback.pos.get()
+                && back > 0.0
+                && !self.is_music(&at)
+            {
                 self.0.platform.seek(back);
             }
             // Also while its sound is still on its way, so that the next tap pauses.
@@ -184,6 +211,7 @@ impl AppState {
         } else {
             pos.max(0.0)
         };
+        self.0.reader.cursor.set(None);
         playback.pos.set(pos);
         if playback.loaded.get() {
             self.0.platform.seek(pos);
@@ -257,15 +285,24 @@ impl AppState {
         } else {
             NEARLY_DONE_SECS
         };
-        let done = secs > 0.0 && pos >= secs - near.min(secs / 2.0);
-        let at_ms = self.now_ms();
+        let done = self.0.reader.cursor.get().is_none()
+            && self.book_mode() != super::BookMode::Read
+            && secs > 0.0
+            && pos >= secs - near.min(secs / 2.0);
+        let at_ms = self.now_ms().max(self.library().progress(&at).at_ms);
         let progress = Progress {
             pos,
             secs,
             done,
             at_ms,
         };
-        self.0.library.borrow_mut().set_progress(&at, progress);
+        let mut library = self.0.library.borrow_mut();
+        library.set_progress(&at, progress);
+        if let Some(cursor) = self.0.reader.cursor.get() {
+            library.cursors.insert(at.key(), (at_ms, cursor));
+        } else {
+            library.cursors.remove(&at.key());
+        }
         playback.saved_ms.set(at_ms);
     }
 
@@ -308,10 +345,17 @@ impl AppState {
     // What the audio reports.
 
     pub fn audio_time(&self, pos: f64, secs: f64) {
+        self.narrated_time(pos, secs, None);
+    }
+    pub fn narrated_time(&self, pos: f64, secs: f64, cursor: Option<f64>) {
         let playback = &self.0.playback;
         if !playback.loaded.get() || !pos.is_finite() {
             return;
         }
+        self.0
+            .reader
+            .cursor
+            .set(cursor.filter(|c| c.is_finite() && *c >= 0.));
         playback.pos.set(pos);
         if secs.is_finite() && secs > 0.0 {
             playback.secs.set(secs);

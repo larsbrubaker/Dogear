@@ -11,6 +11,7 @@ pub struct Track {
     /// A web address, `file:<key>`, or `read:<voice>/<book>/<chapter>` to be read aloud.
     pub media: String,
     pub start: f64,
+    pub cursor: Option<f64>,
     /// How long it is thought to be, 0 when unknown.
     pub secs: f64,
     pub speed: f64,
@@ -41,6 +42,10 @@ pub struct PickedFile {
 
 pub trait Platform {
     fn now_ms(&self) -> i64;
+    fn load_theme(&self) -> Option<String> {
+        None
+    }
+    fn apply_theme(&self, _key: &str, _dark: bool) {}
     fn load(&self) -> Option<String>;
     fn save(&self, library: &str);
 
@@ -70,6 +75,10 @@ pub trait Platform {
     /// Read a picture, answering `AppState::art_loaded` or `art_missing`.
     fn load_art(&self, url: &str);
 
+    fn preview_text(&self, _book: &str, _id: &str) -> Vec<String> {
+        Vec::new()
+    }
+    fn request_text(&self, _book: &str, _id: &str, _ticket: u32) {}
     /// Load a track and start it.
     fn play(&self, track: &Track);
     fn resume(&self);

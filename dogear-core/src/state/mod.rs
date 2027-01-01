@@ -8,8 +8,12 @@
 
 mod account;
 mod adding;
+mod navigation;
 mod places;
+pub(crate) use navigation::BookMap;
 mod player;
+mod reader;
+pub use reader::BookMode;
 mod playlists;
 mod shelves;
 
@@ -45,9 +49,12 @@ struct Inner {
     /// Where Back goes.
     behind: RefCell<Vec<Screen>>,
     version: Cell<u64>,
+    theme: Cell<agg_gui::ThemePreference>,
     notice: RefCell<Option<String>>,
     art: RefCell<HashMap<String, Art>>,
     playback: player::Playback,
+    reader: reader::Reader,
+    previous: RefCell<Option<navigation::Place>>,
     account: account::Account,
     search: RefCell<Search>,
     shelves: shelves::Shelves,
@@ -61,7 +68,13 @@ pub struct AppState(Rc<Inner>);
 impl AppState {
     pub fn new(platform: Rc<dyn Platform>) -> Self {
         let (library, account) = account::load(&*platform);
+        let theme = platform
+            .load_theme()
+            .as_deref()
+            .and_then(agg_gui::ThemePreference::from_key)
+            .unwrap_or(agg_gui::ThemePreference::System);
         let state = Self(Rc::new(Inner {
+            theme: Cell::new(theme),
             platform,
             library: RefCell::new(library),
             screen: RefCell::new(Screen::Home),
@@ -70,17 +83,39 @@ impl AppState {
             notice: RefCell::default(),
             art: RefCell::default(),
             playback: player::Playback::default(),
+            reader: reader::Reader::default(),
+            previous: RefCell::default(),
             account,
             search: RefCell::default(),
             shelves: shelves::Shelves::default(),
             wants: RefCell::default(),
             next_ticket: Cell::new(1),
         }));
+        state.apply_theme();
         state.show_saved_place();
         state.return_to_way();
         state
     }
 
+    pub fn theme_preference(&self) -> agg_gui::ThemePreference {
+        self.0.theme.get()
+    }
+    pub fn set_theme(&self, preference: agg_gui::ThemePreference) {
+        self.0.theme.set(preference);
+        self.apply_theme();
+        self.changed();
+    }
+    pub fn system_theme_changed(&self) {
+        if self.theme_preference() == agg_gui::ThemePreference::System {
+            self.apply_theme();
+            self.changed();
+        }
+    }
+    fn apply_theme(&self) {
+        let preference = self.theme_preference();
+        let dark = crate::theme::install_visuals(preference);
+        self.0.platform.apply_theme(preference.key(), dark);
+    }
     /// Moves whenever a list or screen must be rebuilt.
     pub fn version(&self) -> u64 {
         self.0.version.get()
@@ -103,15 +138,6 @@ impl AppState {
     }
     pub fn now_ms(&self) -> i64 {
         self.0.platform.now_ms()
-    }
-
-    pub fn car_view(&self) -> bool {
-        self.library().settings.car_view
-    }
-    pub fn set_car_view(&self, on: bool) {
-        self.0.library.borrow_mut().settings.car_view = on;
-        self.open_tab(Screen::Home);
-        self.save();
     }
 
     /// One line for the person to read, until they move on.

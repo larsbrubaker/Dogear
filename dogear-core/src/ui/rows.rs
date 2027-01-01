@@ -27,7 +27,7 @@ pub fn heading(fonts: &Fonts, text: &str) -> Box<dyn Widget> {
     let (font, text) = (Arc::clone(&fonts.bold), text.to_string());
     Box::new(
         Painted::new(24.0, move |ctx, size| {
-            let style = Style::new(&font, 17.0, theme::TEXT);
+            let style = Style::new(&font, 17.0, theme::text());
             draw_text(ctx, style, &text, 0.0, size.height / 2.0, Align::Left);
         })
         .with_margin(Insets {
@@ -44,7 +44,7 @@ pub fn note(fonts: &Fonts, text: &str) -> Box<dyn Widget> {
     Box::new(
         agg_gui::Label::new(text, Arc::clone(&fonts.ui))
             .with_font_size(15.0)
-            .with_color(theme::TEXT_DIM)
+            .with_color(theme::text_dim())
             .with_wrap(true)
             .with_margin(Insets {
                 left: 0.0,
@@ -88,7 +88,7 @@ impl Card {
         let k = self.height / ROW;
         Painted::new(self.height, move |ctx, size| {
             let (w, h) = (size.width, size.height);
-            fill_round(ctx, Rect::new(0.0, 0.0, w, h), 16.0, theme::CARD);
+            fill_round(ctx, Rect::new(0.0, 0.0, w, h), 16.0, theme::card());
             let pad = 12.0 * k;
             let mut x = pad + 2.0;
             if let Some(cover) = &self.cover {
@@ -98,7 +98,7 @@ impl Card {
                     &state,
                     &fonts,
                     Rect::new(pad, pad, side, side),
-                    theme::CARD,
+                    theme::card(),
                 );
                 x = pad * 2.0 + side;
             }
@@ -108,12 +108,12 @@ impl Card {
                 pad + 2.0
             };
             let color = match (self.lit, self.quiet) {
-                (true, _) => theme::ACCENT,
-                (_, true) => theme::TEXT_DIM,
-                _ => theme::TEXT,
+                (true, _) => theme::accent(),
+                (_, true) => theme::text_dim(),
+                _ => theme::text(),
             };
             let name = Style::new(&fonts.bold, 15.5 * k, color);
-            let small = Style::new(&fonts.ui, 13.0 * k, theme::TEXT_DIM);
+            let small = Style::new(&fonts.ui, 13.0 * k, theme::text_dim());
             // One or two lines of title, the detail, and the bar, as one block in the middle.
             let lines = wrap(ctx, name, &self.title, end - x, 2);
             let (line, below) = (18.0 * k, 17.0 * k);
@@ -129,7 +129,7 @@ impl Card {
                 draw_bar(ctx, Rect::new(x, y - 17.0 * k, end - x, 4.0 * k), part);
             }
             if let Some(icon) = self.tail {
-                let style = Style::new(&fonts.ui, 18.0 * k, theme::ACCENT);
+                let style = Style::new(&fonts.ui, 18.0 * k, theme::accent());
                 draw_text(
                     ctx,
                     style,
@@ -279,7 +279,7 @@ fn linked_card(ui: &Ui, at: &EpisodeRef) -> Option<FlexRow> {
     let play = icon_button(
         &ui.fonts,
         48.0,
-        Some(theme::ACCENT),
+        Some(theme::GOLD),
         move || (icon, theme::ON_ACCENT),
         &format!("{name} {}", episode.title),
         move || {
@@ -316,7 +316,13 @@ pub fn episode_row(
     };
     let library = ui.state.library();
     let title = library.find(at).map(|(_, e)| e.title.clone())?;
-    let color = |on: bool| if on { theme::ACCENT } else { theme::TEXT_DIM };
+    let color = |on: bool| {
+        if on {
+            theme::accent()
+        } else {
+            theme::text_dim()
+        }
+    };
     if buttons != Buttons::Finish {
         let queued = library.queue.contains(at);
         let (state, to) = (ui.state.clone(), at.clone());
@@ -342,7 +348,7 @@ pub fn episode_row(
             &ui.fonts,
             44.0,
             None,
-            || (fa::LIST, theme::TEXT_DIM),
+            || (fa::LIST, theme::text_dim()),
             &format!("Add {title} to a playlist"),
             move || state.open(Screen::AddTo(to.clone())),
         );

@@ -22,7 +22,6 @@ pub mod fa {
     pub const BOOKMARK: char = '\u{f02e}';
     pub const BOOKS: char = '\u{f02d}';
     pub const SEARCH: char = '\u{f002}';
-    pub const CAR: char = '\u{f1b9}';
     pub const MOON: char = '\u{f186}';
     pub const CHEVRON_LEFT: char = '\u{f053}';
     pub const CHEVRON_RIGHT: char = '\u{f054}';
@@ -34,7 +33,7 @@ pub mod fa {
     pub const TIMES: char = '\u{f00d}';
     pub const ELLIPSIS: char = '\u{f141}';
 
-    pub const ALL: [char; 21] = [
+    pub const ALL: [char; 20] = [
         PLAY,
         PAUSE,
         UNDO,
@@ -45,7 +44,6 @@ pub mod fa {
         BOOKMARK,
         BOOKS,
         SEARCH,
-        CAR,
         MOON,
         CHEVRON_LEFT,
         CHEVRON_RIGHT,
@@ -68,7 +66,7 @@ pub struct Fonts {
 /// Install the look and fonts for a display at `device_scale`.
 pub fn install_theme_and_fonts(device_scale: f64) -> Result<Fonts, &'static str> {
     set_device_scale(device_scale);
-    crate::theme::install_visuals();
+    crate::theme::install_visuals(agg_gui::ThemePreference::System);
     let ui = Arc::new(with_standard_fallbacks(Font::from_slice(REGULAR)?));
     let bold = Arc::new(with_standard_fallbacks(Font::from_slice(BOLD)?));
     font_settings::set_system_font(Some(Arc::clone(&ui)));

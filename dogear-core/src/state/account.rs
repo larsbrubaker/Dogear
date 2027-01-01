@@ -13,7 +13,7 @@
 use std::cell::{Cell, RefCell};
 
 use super::{AppState, Inner};
-use crate::model::{Library, Settings};
+use crate::model::Library;
 use crate::platform::Platform;
 use crate::sync::{Reply, Request, Taken};
 
@@ -290,11 +290,6 @@ impl AppState {
         };
         let kept = kept.and_then(|json| Library::from_json(&json));
         let mut next = kept.unwrap_or_default();
-        // The car view belongs to the screen, not to the person.
-        next.settings = Settings {
-            car_view: self.library().settings.car_view,
-            ..next.settings
-        };
         if let (Some(id), true) = (id, was_guest && !self.library().is_empty()) {
             next.claim(self.library().clone());
             // Emptied first, which makes the room, and put back if there still is none.
@@ -305,6 +300,7 @@ impl AppState {
             }
         }
         self.unload();
+        self.0.previous.take();
         self.0.library.replace(next);
         account.id.replace(id.map(str::to_string));
         platform.set_last_account(id);

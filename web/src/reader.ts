@@ -28,6 +28,8 @@ export interface Reading {
   lead: number;
   started: boolean;
   sound: Blob[];
+  cursor?: number;
+  cues: { index: number; start: number; end: number }[];
   secs: number;
   done: boolean;
   failed: boolean;
@@ -42,7 +44,7 @@ async function get(url: string): Promise<Response> {
   return answer;
 }
 
-let held: { book: string; chapters: Promise<string[]> } | null = null;
+let held: { book: string; chapters: Promise<string[]>; loaded?: string[] } | null = null;
 
 /** The text of a chapter, numbered from "001". A book's text is one file; the last one is held. */
 async function chapter(book: string, id: string): Promise<string> {
@@ -56,6 +58,7 @@ async function chapter(book: string, id: string): Promise<string> {
     if (held === holding) held = null;
     throw why;
   });
+  holding.loaded = chapters;
   const text = chapters[Number(id) - 1];
   if (!text) throw new Error(`${book} has no chapter ${id}`);
   return text;
@@ -133,6 +136,13 @@ function passages(text: string): string[] {
 /** The passage to begin with, near where it is wanted; says where that is in `into`. */
 function begin(all: string[], into: Reading): number {
   into.started = true;
+  if (into.cursor !== undefined) {
+    const first = Math.min(all.length - 1, Math.floor(into.cursor));
+    // The first generated sample has an exact passage anchor, even after a voice change.
+    const before = all.slice(0, first).join("").length;
+    into.lead = into.secs = before / all.join("").length * into.of;
+    return first;
+  }
   if (into.at <= FAR || into.of <= into.at) return 0;
   const letters = all.reduce((sum, passage) => sum + passage.length, 0);
   const wanted = ((into.at - BACK) / into.of) * letters;
@@ -200,7 +210,9 @@ async function read(media: string, into: Reading, signal: AbortSignal, progress:
           if (signal.aborted) return;
           const part = new Blob(pieces);
           into.sound.push(part);
+          const start = into.secs;
           into.secs += part.size / 2 / RATE;
+          into.cues.push({ index: next, start, end: into.secs });
           into.changed();
         }
       } catch (why) {
@@ -219,4 +231,14 @@ async function read(media: string, into: Reading, signal: AbortSignal, progress:
   into.changed();
 }
 
-export const reader = { read, wav };
+async function text(book: string, id: string): Promise<string[]> {
+  return passages(await chapter(book, id));
+}
+
+// Scrubbing can use the book already in memory. Never fetch or synthesize a preview.
+function preview(book: string, id: string): string[] {
+  const part = held?.book === book ? held.loaded?.[Number(id) - 1] : undefined;
+  return part ? passages(part) : [];
+}
+
+export const reader = { read, wav, text, preview };

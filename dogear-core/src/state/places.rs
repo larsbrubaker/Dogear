@@ -20,6 +20,7 @@ pub enum Screen {
     /// Picking a playlist for a song.
     AddTo(EpisodeRef),
     Playing,
+    Cover,
 }
 
 impl Screen {
@@ -30,7 +31,7 @@ impl Screen {
             Self::Show(id) => library.show(id).is_some(),
             Self::Playlist(id) | Self::Songs(id) => library.playlist(id).is_some(),
             Self::AddTo(at) => library.find(at).is_some(),
-            Self::Playing => library.current.is_some(),
+            Self::Playing | Self::Cover => library.current.is_some(),
         }
     }
 }
