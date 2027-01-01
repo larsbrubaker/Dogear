@@ -25,6 +25,8 @@ pub(super) struct Shelves {
     music: RefCell<Vec<Show>>,
     /// What is being waited for before there is sound.
     readying: Cell<Option<Readying>>,
+    /// The voice whose sample is playing.
+    sample: Cell<Option<&'static str>>,
 }
 
 impl AppState {
@@ -130,6 +132,35 @@ impl AppState {
             Some(at) => self.play_again(&at),
             None => self.saved_change(),
         }
+    }
+
+    /// Hear a voice without having to get it: a recording of it. Again stops it.
+    pub fn sample_voice(&self, voice: &str) {
+        let voice = voice_of(voice).id;
+        let was = self.sampled();
+        self.stop_sample();
+        if was != Some(voice) {
+            if self.is_playing() {
+                self.0.platform.pause();
+            }
+            self.0.shelves.sample.set(Some(voice));
+            self.0.platform.play_sample(&shelf::sample_url(voice));
+        }
+        request_draw();
+    }
+    /// The voice being tried.
+    pub fn sampled(&self) -> Option<&'static str> {
+        self.0.shelves.sample.get()
+    }
+    pub(super) fn stop_sample(&self) {
+        if self.0.shelves.sample.take().is_some() {
+            self.0.platform.stop_sample();
+        }
+    }
+    /// It played to its end, or couldn't.
+    pub fn sample_ended(&self) {
+        self.0.shelves.sample.set(None);
+        request_draw();
     }
 
     /// The page is getting sound ready: the voice is this many percent downloaded, or, with

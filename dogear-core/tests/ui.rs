@@ -211,8 +211,14 @@ fn the_search_box_can_be_cleared() {
 #[test]
 fn tapping_what_you_were_in_the_middle_of_resumes_it() {
     let mut h = Harness::new(PHONE, sample());
-    // The second row of Continue: the book.
-    h.tap(150.0, 20.0 + 60.0 + 92.0 + 42.0);
+    // The second row of Continue, the book: its card leads to the book's page.
+    let y = 20.0 + 68.0 + 92.0 + 42.0;
+    h.tap(150.0, y);
+    assert_eq!(h.state.screen(), Screen::Show("holmes".into()));
+    assert!(h.platform.last_track().is_none());
+    h.state.back();
+    h.frame();
+    h.tap(PHONE.width - 16.0 - 44.0 - 24.0, y);
     let track = h.platform.last_track().expect("something plays");
     assert_eq!(track.title, "The Red-Headed League");
     assert_eq!(track.start, 1997.0);
@@ -316,6 +322,25 @@ fn shelves_paint_and_can_be_added_from() {
         h.check("album");
         h.state.open_tab(Screen::Library);
         h.check("library-music");
+        let album = h.state.game_music().remove(0);
+        let song = EpisodeRef::new(&album.id, "1");
+        let id = h.state.new_playlist();
+        h.state.open_playlist(&id);
+        h.check("playlist-empty");
+        h.state.open(Screen::Songs(id.clone()));
+        h.state.toggle_song(&id, &song);
+        h.check("playlist-pick");
+        h.state.toggle_song(&id, &EpisodeRef::new(&album.id, "2"));
+        h.state.back();
+        h.state.play_in(&id, &song);
+        h.check("playlist");
+        // The button at the top right.
+        h.tap(size.width.midpoint(size.width.min(720.0)) - 60.0, 42.0);
+        h.check("playlist-edit");
+        h.state.open(Screen::AddTo(song));
+        h.check("playlist-add-to");
+        h.state.open_tab(Screen::Library);
+        h.check("library-playlists");
         h.state.open_tab(Screen::Add);
         h.frame();
         // Found by name, apart from what people recorded.

@@ -7,6 +7,8 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::playlists::{ListPlace, Playlist};
+
 /// An episode with less than this left counts as finished.
 pub const NEARLY_DONE_SECS: f64 = 20.0;
 /// Episodes of a podcast kept in the saved library (more may be in memory).
@@ -149,6 +151,9 @@ pub struct Library {
     /// By [`EpisodeRef::key`].
     pub(crate) progress: HashMap<String, Progress>,
     pub queue: Vec<EpisodeRef>,
+    pub playlists: Vec<Playlist>,
+    /// The playlist being played, on this device.
+    pub(crate) playing_list: Option<ListPlace>,
     /// What the player holds, playing or not.
     pub current: Option<EpisodeRef>,
     pub settings: Settings,
@@ -220,6 +225,9 @@ impl Library {
         let prefix = EpisodeRef::new(id, "").key();
         self.progress.retain(|key, _| !key.starts_with(&prefix));
         self.queue.retain(|at| at.show != id);
+        for list in &mut self.playlists {
+            list.songs.retain(|at| at.show != id);
+        }
         if self.current.as_ref().is_some_and(|at| at.show == id) {
             self.current = None;
         }
@@ -274,8 +282,8 @@ impl Library {
         found.into_iter().map(|(_, at)| at).collect()
     }
 
-    /// What plays when `at` ends: your queue first, then a book's next chapter. A podcast stops,
-    /// because nothing plays that you didn't ask for.
+    /// What plays when `at` ends: your queue first, then the playlist being played, or a book's
+    /// next chapter. A podcast stops, and so does a playlist at its end, because nothing plays that you didn't ask for.
     pub fn after(&self, at: &EpisodeRef) -> Option<EpisodeRef> {
         let queued = self
             .queue
@@ -283,6 +291,9 @@ impl Library {
             .find(|q| *q != at && self.find(q).is_some());
         if let Some(next) = queued {
             return Some(next.clone());
+        }
+        if let Some(next) = self.next_in_list() {
+            return next;
         }
         let show = self.show(&at.show).filter(|s| s.kind.goes_on())?;
         let index = show.episodes.iter().position(|e| e.id == at.episode)?;

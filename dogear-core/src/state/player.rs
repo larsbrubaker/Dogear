@@ -80,8 +80,14 @@ impl AppState {
         self.0.playback.secs.set(secs);
     }
 
-    /// Play `at` from where you left it.
+    /// Play `at` from where you left it. What follows is its own show's.
     pub fn play(&self, at: &EpisodeRef) {
+        self.0.library.borrow_mut().playing_list = None;
+        self.play_within(at);
+    }
+
+    /// Play `at`, leaving what follows as it is.
+    pub(super) fn play_within(&self, at: &EpisodeRef) {
         if self.current().as_ref() == Some(at) {
             if !self.is_playing() {
                 self.toggle();
@@ -128,13 +134,13 @@ impl AppState {
             media: with_voice(&episode.media, &show.voice),
             next,
             start,
+            secs,
             speed: show.speed,
             title: episode.title.clone(),
             show: show.title.clone(),
             art: show.art.clone(),
         };
-        library.current = Some(at.clone());
-        library.queue.retain(|q| q != at);
+        library.hold(at);
         drop(library);
         let playback = &self.0.playback;
         playback.pos.set(start);
@@ -144,6 +150,7 @@ impl AppState {
         playback.waiting.set(true);
         self.0.notice.replace(None);
         self.readied();
+        self.stop_sample();
         self.0.platform.play(&track);
         self.saved_change();
     }
@@ -161,6 +168,7 @@ impl AppState {
             }
             // Also while its sound is still on its way, so that the next tap pauses.
             playback.playing.set(true);
+            self.stop_sample();
             self.0.platform.resume();
         } else {
             self.start(&at);
@@ -286,7 +294,11 @@ impl AppState {
     pub(super) fn let_go(&self) {
         self.keep_place();
         self.unload();
-        self.0.library.borrow_mut().current = None;
+        {
+            let mut library = self.0.library.borrow_mut();
+            library.current = None;
+            library.playing_list = None;
+        }
         if self.screen() == Screen::Playing {
             self.back();
         }
@@ -364,12 +376,16 @@ impl AppState {
             Some(next) if !sleeping => self.start(&next),
             // Ready for next time, but not playing.
             Some(next) => {
-                self.0.library.borrow_mut().current = Some(next);
+                self.0.library.borrow_mut().hold(&next);
                 self.show_saved_place();
                 self.saved_change();
             }
             None => {
-                self.0.library.borrow_mut().current = None;
+                {
+                    let mut library = self.0.library.borrow_mut();
+                    library.current = None;
+                    library.playing_list = None;
+                }
                 if self.screen() == Screen::Playing {
                     self.back();
                 }

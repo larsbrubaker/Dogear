@@ -11,10 +11,11 @@ use super::Ui;
 use crate::dates;
 use crate::fonts::{fa, Fonts};
 use crate::model::{EpisodeRef, Kind};
+use crate::state::Screen;
 use crate::theme;
 
 const ROW: f64 = 84.0;
-const GAP: Insets = Insets {
+pub const GAP: Insets = Insets {
     left: 0.0,
     right: 0.0,
     top: 0.0,
@@ -184,6 +185,29 @@ pub fn episode_card(
     with_show: bool,
     height: f64,
 ) -> Option<Box<dyn Widget>> {
+    let (state, to) = (ui.state.clone(), at.clone());
+    let tap = move || {
+        if state.current().as_ref() == Some(&to) {
+            state.toggle();
+        } else {
+            state.play(&to);
+        }
+    };
+    playing_card(ui, at, with_show, height, tap)
+}
+
+/// A song of a playlist as a card; `tap` plays it there.
+pub fn song_card(ui: &Ui, at: &EpisodeRef, tap: impl FnMut() + 'static) -> Option<Box<dyn Widget>> {
+    playing_card(ui, at, true, ROW, tap)
+}
+
+fn playing_card(
+    ui: &Ui,
+    at: &EpisodeRef,
+    with_show: bool,
+    height: f64,
+    tap: impl FnMut() + 'static,
+) -> Option<Box<dyn Widget>> {
     let (detail, part, quiet) = standing(ui, at);
     let library = ui.state.library();
     let (show, episode) = library.find(at)?;
@@ -207,14 +231,6 @@ pub fn episode_card(
         if playing { "Pause" } else { "Play" },
         episode.title
     );
-    let (state, at) = (ui.state.clone(), at.clone());
-    let tap = move || {
-        if state.current().as_ref() == Some(&at) {
-            state.toggle();
-        } else {
-            state.play(&at);
-        }
-    };
     Some(Box::new(
         tappable(card.draw(ui), 16.0, &name, tap).with_h_anchor(HAnchor::STRETCH),
     ))
@@ -228,22 +244,78 @@ pub enum Buttons {
     /// Mark it finished.
     Finish,
     Both,
+    /// Put it in Up next, or in a playlist.
+    Song,
 }
 
-/// An episode's card with its buttons.
+/// An episode outside its show's page: the card opens that page, with every chapter and who reads
+/// it, and the round button plays.
+fn linked_card(ui: &Ui, at: &EpisodeRef) -> Option<FlexRow> {
+    let (detail, part, quiet) = standing(ui, at);
+    let library = ui.state.library();
+    let (show, episode) = library.find(at)?;
+    let on = library.current.as_ref() == Some(at);
+    let playing = on && ui.state.is_playing();
+    let mut card = Card::new(&episode.title, detail);
+    if !card.detail.is_empty() {
+        card.detail.push_str(" \u{b7} ");
+    }
+    card.detail.push_str(&show.title);
+    card.cover = Some(Cover::of(show));
+    (card.part, card.quiet, card.lit) = (part, quiet, playing);
+    let (state, id) = (ui.state.clone(), show.id.clone());
+    let open = tappable(
+        card.draw(ui),
+        16.0,
+        &format!("Open {}", show.title),
+        move || state.open(Screen::Show(id.clone())),
+    );
+    let (state, to) = (ui.state.clone(), at.clone());
+    let (icon, name) = if playing {
+        (fa::PAUSE, "Pause")
+    } else {
+        (fa::PLAY, "Play")
+    };
+    let play = icon_button(
+        &ui.fonts,
+        48.0,
+        Some(theme::ACCENT),
+        move || (icon, theme::ON_ACCENT),
+        &format!("{name} {}", episode.title),
+        move || {
+            if state.current().as_ref() == Some(&to) {
+                state.toggle();
+            } else {
+                state.play(&to);
+            }
+        },
+    );
+    Some(
+        FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_gap(0.0)
+            .add_flex(Box::new(open.with_h_anchor(HAnchor::STRETCH)), 1.0)
+            .add(Box::new(play.with_margin(Insets { left: 8.0, ..GAP }))),
+    )
+}
+
+/// An episode's card with its buttons. `with_show` names its show, and leads there.
 pub fn episode_row(
     ui: &Ui,
     at: &EpisodeRef,
     with_show: bool,
     buttons: Buttons,
 ) -> Option<Box<dyn Widget>> {
-    let card = episode_card(ui, at, with_show, ROW)?;
+    let mut row = if with_show {
+        linked_card(ui, at)?
+    } else {
+        FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_gap(0.0)
+            .add_flex(episode_card(ui, at, false, ROW)?, 1.0)
+    };
     let library = ui.state.library();
     let title = library.find(at).map(|(_, e)| e.title.clone())?;
-    let mut row = FlexRow::new()
-        .with_h_anchor(HAnchor::STRETCH)
-        .with_gap(0.0)
-        .add_flex(card, 1.0);
     let color = |on: bool| if on { theme::ACCENT } else { theme::TEXT_DIM };
     if buttons != Buttons::Finish {
         let queued = library.queue.contains(at);
@@ -264,7 +336,19 @@ pub fn episode_row(
         );
         row = row.add(Box::new(queue.with_margin(GAP)));
     }
-    if buttons != Buttons::Queue {
+    if buttons == Buttons::Song {
+        let (state, to) = (ui.state.clone(), at.clone());
+        let lists = icon_button(
+            &ui.fonts,
+            44.0,
+            None,
+            || (fa::LIST, theme::TEXT_DIM),
+            &format!("Add {title} to a playlist"),
+            move || state.open(Screen::AddTo(to.clone())),
+        );
+        row = row.add(Box::new(lists.with_margin(GAP)));
+    }
+    if matches!(buttons, Buttons::Finish | Buttons::Both) {
         let done = library.progress(at).done;
         let (state, to) = (ui.state.clone(), at.clone());
         let name = if done {

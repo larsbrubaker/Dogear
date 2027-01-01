@@ -252,7 +252,9 @@ impl AppState {
         let held = self.current();
         if taken.places && latest != held {
             self.unload();
-            self.0.library.borrow_mut().current = latest;
+            let mut library = self.0.library.borrow_mut();
+            library.current = latest;
+            library.playing_list = None;
         } else if self.library().current.is_none() {
             self.0.library.borrow_mut().current = latest;
         }

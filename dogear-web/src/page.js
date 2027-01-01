@@ -7,7 +7,7 @@
 //
 // Nothing here logs an address: a private feed's address is its password.
 
-import { keepReadingsIn, kept, make, makeAhead } from './reading.js';
+import { reaches, keepReadingsIn, kept, make, makeAhead } from './reading.js';
 
 const audio = new Audio();
 audio.preload = 'auto';
@@ -102,7 +102,13 @@ let held = 0;
 // The element holds something else, or not enough, and what is wanted is on its way.
 let coming = false;
 // Seconds that must be ready before it starts or goes on.
-const LEAD = 20;
+const AHEAD = 20;
+// Where in the chapter the sound the element holds begins: not 0 for one made from further in.
+let base = 0;
+// The chapter being played: itself, those after it, and how long it is thought to be.
+let reading = null;
+// Where it goes on in the text is an estimate, so it goes back this much rather than miss a word.
+const BACK = 10;
 
 function load(url) {
   const mine = turn;
@@ -112,13 +118,14 @@ function load(url) {
   const { src } = audio;
   audio.addEventListener('loadedmetadata', () => {
     if (mine !== turn || audio.src !== src) return;
-    if (startAt > 0) audio.currentTime = Math.min(startAt, audio.duration);
+    if (startAt > base) audio.currentTime = Math.min(startAt - base, audio.duration);
     ready = true;
   }, { once: true });
   if (wanted) start();
 }
 
-function loadBlob(blob) {
+function loadBlob(blob, lead = 0) {
+  base = lead;
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   load(objectUrl = URL.createObjectURL(blob));
 }
@@ -131,11 +138,14 @@ function loadMade() {
     growing = null;
     wanted = false;
     app.failed();
-  } else if (it.done || it.secs >= startAt + LEAD) {
-    held = it.secs;
-    loadBlob(window.dogearReader.wav(it.sound));
-  } else if (it.secs === 0) {
+  } else if (it.sound.length === 0) {
     app.readying(it.percent ?? -1);
+  } else {
+    if (it.lead > 0 && !it.begun) startAt = Math.max(it.lead, startAt - BACK);
+    it.begun = true;
+    if (!it.done && it.secs < startAt + AHEAD) return;
+    held = it.secs;
+    loadBlob(window.dogearReader.wav(it.sound), it.lead);
   }
 }
 
@@ -149,7 +159,20 @@ function waitFor(to) {
   loadMade();
 }
 
-export async function dg_play(media, from, speed, title, show, art, next) {
+// Make the chapter from about `to`, which neither the element nor what is being made has.
+function makeFrom(to) {
+  const mine = turn;
+  startAt = to;
+  ready = false;
+  coming = true;
+  audio.pause();
+  if (wanted) app.waiting();
+  growing = make(reading.chapter, reading.rest, to, reading.secs);
+  growing.changed = () => { if (mine === turn) loadMade(); };
+  loadMade();
+}
+
+export async function dg_play(media, from, secs, speed, title, show, art, next) {
   const mine = ++turn;
   ready = false;
   startAt = from;
@@ -159,6 +182,8 @@ export async function dg_play(media, from, speed, title, show, art, next) {
     navigator.mediaSession.metadata = new MediaMetadata({ title, artist: show, album: 'Dog Ear', artwork });
   }
   growing = null;
+  reading = null;
+  base = 0;
   coming = false;
   audio.defaultPlaybackRate = speed;
   audio.playbackRate = speed;
@@ -171,13 +196,13 @@ export async function dg_play(media, from, speed, title, show, art, next) {
     audio.pause();
     const whole = await kept(chapter);
     if (mine !== turn) return;
-    if (whole) {
+    reading = { chapter, rest, secs };
+    // `startAt` may have moved by now.
+    if (whole && startAt >= whole.lead - BACK) {
       makeAhead(chapter, rest);
-      loadBlob(whole);
+      loadBlob(whole.sound, whole.lead);
     } else {
-      growing = make(chapter, rest);
-      growing.changed = () => { if (mine === turn) loadMade(); };
-      loadMade();
+      makeFrom(startAt);
     }
     return;
   }
@@ -205,14 +230,16 @@ export function dg_pause() {
   else audio.pause();
 }
 export function dg_seek(to) {
-  if (!ready) startAt = to;
+  if (reading && (growing ? !reaches(growing, to) : to < base)) makeFrom(to);
+  else if (!ready) startAt = to;
   else if (growing && to >= held) waitFor(to);
-  else audio.currentTime = to;
+  else audio.currentTime = to - base;
 }
 export function dg_speed(speed) { audio.defaultPlaybackRate = speed; audio.playbackRate = speed; }
 export function dg_stop() {
   turn += 1;
   growing = null;
+  reading = null;
   coming = false;
   ready = false;
   wanted = false;
@@ -221,12 +248,29 @@ export function dg_stop() {
   audio.load();
 }
 
+// ---- a voice's sample, heard beside whatever the other element holds ----
+
+const sampler = new Audio();
+let sampling = 0;
+
+export function dg_sample(url) {
+  const mine = ++sampling;
+  const over = () => { if (mine === sampling) { sampling += 1; app.sample_ended(); } };
+  sampler.onended = over;
+  sampler.src = url;
+  sampler.play().catch(over);
+}
+export function dg_stop_sample() {
+  sampling += 1;
+  sampler.pause();
+}
+
 function tellPlace() {
   if (!('mediaSession' in navigator) || !(audio.duration > 0) || !isFinite(audio.duration)) return;
   try {
     navigator.mediaSession.setPositionState({
-      duration: audio.duration,
-      position: Math.min(audio.currentTime, audio.duration),
+      duration: base + audio.duration,
+      position: base + Math.min(audio.currentTime, audio.duration),
       playbackRate: audio.playbackRate,
     });
   } catch {}
@@ -236,8 +280,8 @@ function listen() {
   audio.addEventListener('timeupdate', () => {
     if (!ready || audio.ended) return;
     // How long a chapter is isn't known until all of it is made.
-    const secs = !growing ? audio.duration : growing.done ? growing.secs : NaN;
-    app.time(audio.currentTime, secs);
+    const secs = !growing ? base + audio.duration : growing.done ? growing.secs : NaN;
+    app.time(base + audio.currentTime, secs);
   });
   audio.addEventListener('playing', () => { if (ready) { app.playing(); tellPlace(); } });
   audio.addEventListener('waiting', () => { if (ready) app.waiting(); });
@@ -266,9 +310,11 @@ function listen() {
   // moment after it happened, so the first one starts a moment of silence here and now.
   const unlock = () => {
     for (const kind of ['pointerup', 'touchend', 'keydown']) window.removeEventListener(kind, unlock, true);
-    if (audio.getAttribute('src')) return;
-    audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-    audio.play().catch(() => {});
+    for (const element of [audio, sampler]) {
+      if (element.getAttribute('src')) continue;
+      element.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      element.play().catch(() => {});
+    }
   };
   for (const kind of ['pointerup', 'touchend', 'keydown']) window.addEventListener(kind, unlock, true);
 

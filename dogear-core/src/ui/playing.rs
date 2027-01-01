@@ -6,11 +6,13 @@ use agg_gui::{FlexColumn, FlexRow, HAnchor, Insets, Rect, Size, VAnchor, Widget}
 
 use super::kit::{
     cut, draw_bar, draw_dog, draw_text, fill_round, icon_button, play_button, skip_button,
-    tappable, wrap, Align, Cover, Painted, SeekBar, Style,
+    tappable, text_button, wrap, Align, Cover, Painted, SeekBar, Style,
 };
+use super::lists::top;
 use super::rows::{episode_row, heading, note, Buttons};
 use super::Ui;
 use crate::fonts::fa;
+use crate::model::Kind;
 use crate::state::{Screen, Sleep};
 use crate::theme;
 
@@ -30,7 +32,9 @@ pub fn tabs(ui: &Ui, screen: &Screen) -> Box<dyn Widget> {
         .with_gap(0.0)
         .with_background(theme::CARD);
     let on = match screen {
-        Screen::Show(_) => &Screen::Library,
+        Screen::Show(_) | Screen::Playlist(_) | Screen::Songs(_) | Screen::AddTo(_) => {
+            &Screen::Library
+        }
         other => other,
     };
     for (to, icon, name) in [
@@ -189,16 +193,7 @@ pub fn speed_controls(ui: &Ui) -> FlexRow {
 /// The full player: what is on, where you are in it, and what comes after.
 pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    let s = state.clone();
-    let down = icon_button(
-        fonts,
-        44.0,
-        Some(theme::CARD),
-        || (fa::CHEVRON_DOWN, theme::TEXT),
-        "Close the player",
-        move || s.back(),
-    );
-    let mut column = FlexColumn::new().add(Box::new(down.with_h_anchor(HAnchor::LEFT)));
+    let mut column = FlexColumn::new().add(top(ui, fa::CHEVRON_DOWN, "Close the player"));
     let library = state.library();
     let Some((at, (show, episode))) = library
         .current
@@ -213,8 +208,8 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
     };
 
     let side = (size.width - 96.0)
-        .min(size.height - 520.0)
-        .clamp(140.0, 380.0);
+        .min(size.height - 560.0)
+        .clamp(120.0, 380.0);
     let (cover, s, f) = (Cover::of(show), state.clone(), fonts.clone());
     let art = Painted::new(side, move |ctx, size| {
         cover.draw(
@@ -230,13 +225,20 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             draw_dog(ctx, &s, size.width - side * 0.86, -side * 0.12, side);
         }
     });
-    column = column.add(Box::new(
+    let (s, to) = (state.clone(), at.show.clone());
+    column = column.add(Box::new(tappable(
         art.with_width(side).with_margin(margin(8.0, 18.0)),
-    ));
+        0.0,
+        &format!("Open {}", show.title),
+        move || s.open(Screen::Show(to.clone())),
+    )));
 
     let (title, name, f, now) = (
         episode.title.clone(),
-        show.title.clone(),
+        match state.playing_list() {
+            Some(list) => format!("{list} \u{b7} {}", show.title),
+            None => show.title.clone(),
+        },
         fonts.clone(),
         state.clone(),
     );
@@ -292,6 +294,18 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             tap.next_sleep()
         }));
     column = column.add(Box::new(extras));
+    let words = match show.kind {
+        Kind::Book if show.read_aloud().is_some() => "Chapters and voice",
+        Kind::Book => "All chapters",
+        Kind::Podcast => "All episodes",
+        Kind::Album => "All tracks",
+    };
+    let (s, to) = (state.clone(), at.show.clone());
+    let words = format!("{}   {words}", fa::LIST);
+    let all = text_button(fonts, &words, false, move || {
+        s.open(Screen::Show(to.clone()))
+    });
+    column = column.add(Box::new(all.with_margin(margin(18.0, 0.0))));
 
     // The queue, or else what will follow by itself.
     let mut next = library.queue.clone();

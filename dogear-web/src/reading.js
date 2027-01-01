@@ -3,6 +3,10 @@
 // `window.dogearReader` (web/src/reader.ts) makes one chapter at a time. The one being listened to
 // comes first and plays while it is made; then the next ones are made ahead, because a phone may
 // make none while its screen is locked. Chapters are kept in this browser until you are past them.
+//
+// One begun far in, because another voice was chosen or you moved on, is made from about there, so
+// you don't wait for all before it. Its sound then starts `lead` seconds in, by estimate, and it is
+// made again if you go back past that.
 
 // Chapters wanted, the one being played first, each `<voice>/<book>/<chapter>`.
 let line = [];
@@ -18,10 +22,12 @@ const PREFIX = 'read:';
 
 export function keepReadingsIn(store) { files = store; }
 
+// The chapter if it is here: `{ sound, lead }`, or null.
 export async function kept(media) {
-  return loose.get(media)
+  const it = loose.get(media)
     ?? await files('readonly', (store) => store.get(PREFIX + media)).catch(() => null)
     ?? null;
+  return it instanceof Blob ? { sound: it, lead: 0 } : it;
 }
 
 async function has(media) {
@@ -40,13 +46,22 @@ async function drop(gone) {
   }
 }
 
-function job(media) {
+// `at` is where it is wanted from, of `of` seconds in all.
+function job(media, at = 0, of = 0) {
   let it = jobs.get(media);
   if (!it) {
-    it = { sound: [], secs: 0, done: false, failed: false, percent: null, changed() {}, stop: new AbortController() };
+    it = { at, of, lead: 0, asked: false, started: false, sound: [], secs: 0, done: false, failed: false, percent: null, changed() {}, stop: new AbortController() };
     jobs.set(media, it);
   }
   return it;
+}
+
+// How far past what is made it is still quicker to go on than to begin again.
+const NEAR = 120;
+// Whether this job will soon have made the sound at `to`. One not begun is told to begin there.
+export function reaches(it, to) {
+  if (!it.started) { it.at = to; return true; }
+  return to >= it.lead && to <= it.secs + NEAR;
 }
 
 function abandon(media) {
@@ -61,7 +76,7 @@ async function work() {
     again = false;
     let next = null;
     for (const media of line) {
-      if (!await has(media)) { next = media; break; }
+      if (jobs.get(media)?.asked || !await has(media)) { next = media; break; }
     }
     // The line may have changed while it was being looked through.
     if (again) continue;
@@ -79,10 +94,12 @@ async function work() {
     }
     if (it.done) {
       const whole = window.dogearReader.wav(it.sound);
+      const made = it.lead > 0 ? { sound: whole, lead: it.lead } : whole;
+      loose.delete(next);
       navigator.storage?.persist?.().catch(() => {});
       // First, for the room.
       await drop((media) => !line.includes(media));
-      await files('readwrite', (store) => store.put(whole, PREFIX + next)).catch(() => loose.set(next, whole));
+      await files('readwrite', (store) => store.put(made, PREFIX + next)).catch(() => loose.set(next, made));
     } else if (it.failed) {
       // Not again until it is asked for.
       line = line.filter((media) => media !== next);
@@ -92,11 +109,14 @@ async function work() {
   working = false;
 }
 
-// Make `media`, then `next`. Returns the job that is making `media`.
-export function make(media, next) {
+// Make `media`, from about `at` of its `of` seconds, then `next`, though some of it may be here.
+// Returns the job that is making `media`.
+export function make(media, next, at, of) {
   line = [media, ...next];
   for (const other of [...jobs.keys()]) if (other !== media) abandon(other);
-  const it = job(media);
+  if (jobs.has(media) && !reaches(jobs.get(media), at)) abandon(media);
+  const it = job(media, at, of);
+  it.asked = true;
   work();
   return it;
 }

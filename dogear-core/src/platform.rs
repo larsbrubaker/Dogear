@@ -11,6 +11,8 @@ pub struct Track {
     /// A web address, `file:<key>`, or `read:<voice>/<book>/<chapter>` to be read aloud.
     pub media: String,
     pub start: f64,
+    /// How long it is thought to be, 0 when unknown.
+    pub secs: f64,
     pub speed: f64,
     /// For the lock screen and the car's own display.
     pub title: String,
@@ -67,6 +69,9 @@ pub trait Platform {
     fn set_speed(&self, speed: f64);
     /// Let go of the loaded track.
     fn stop(&self);
+    /// Play a short sound of its own, beside the track, answering `AppState::sample_ended`.
+    fn play_sample(&self, url: &str);
+    fn stop_sample(&self);
 
     /// Ask for sound files, answering `AppState::files_picked`.
     fn pick_files(&self);
@@ -162,6 +167,12 @@ impl Platform for RecordingPlatform {
     }
     fn stop(&self) {
         self.note("stop");
+    }
+    fn play_sample(&self, url: &str) {
+        self.note(format!("sample {url}"));
+    }
+    fn stop_sample(&self) {
+        self.note("stop sample");
     }
     fn pick_files(&self) {
         self.note("pick");

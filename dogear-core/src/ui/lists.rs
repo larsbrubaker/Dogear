@@ -14,6 +14,7 @@ use super::kit::{
     cut, draw_dog, draw_text, fill_round, icon_button, tappable, text_button, wrap, Align, Cover,
     Painted, Style,
 };
+use super::playlists;
 use super::rows::{episode_row, heading, note, Buttons, Card};
 use super::Ui;
 use crate::dates::length;
@@ -23,9 +24,12 @@ use crate::model::{EpisodeRef, Kind, Show};
 use crate::shelf::{voice_of, VOICES};
 use crate::state::{Art, Keeping, Screen, Search, SearchList};
 use crate::theme;
+use crate::APP_TITLE;
 
 /// Episodes a show's page starts with, and how many more of a list a tap brings.
 const PAGE: usize = 40;
+
+const LOGO: &str = "brand/logo.webp";
 
 /// How long the second tap that removes a show is waited for.
 const SURE_MS: i64 = 10_000;
@@ -35,7 +39,7 @@ const FOUND: usize = 8;
 /// Names Add's box, to give it the keyboard back.
 const WORDS_FOCUS: u64 = 1;
 
-const BELOW: Insets = Insets {
+pub const BELOW: Insets = Insets {
     left: 0.0,
     right: 0.0,
     top: 0.0,
@@ -51,7 +55,7 @@ fn more(ui: &Ui, key: String, count: usize) -> Box<dyn Widget> {
     }))
 }
 
-fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
+pub fn notice(ui: &Ui, column: FlexColumn) -> FlexColumn {
     match ui.state.notice() {
         Some(words) => column.add(note(&ui.fonts, &words)),
         None => column,
@@ -67,23 +71,39 @@ fn dog(ui: &Ui, side: f64) -> Box<dyn Widget> {
     }))
 }
 
-/// The top of one of the three main pages: the app's sign, and which page it is.
+/// The top of one of the three main pages: whose app this is, and which page.
 fn sign(ui: &Ui, text: &str) -> Painted {
     let (state, font, text) = (
         ui.state.clone(),
         Arc::clone(&ui.fonts.bold),
         text.to_string(),
     );
-    Painted::new(48.0, move |ctx, size| {
-        const SIDE: f64 = 42.0;
-        if let Art::Ready(rgba, w, h) = state.art("brand/logo.webp") {
+    Painted::new(56.0, move |ctx, size| {
+        const SIDE: f64 = 54.0;
+        if let Art::Ready(rgba, w, h) = state.art(LOGO) {
             let y = (size.height - SIDE) / 2.0;
             ctx.draw_image_rgba_arc(&rgba, w, h, 0.0, y, SIDE, SIDE);
         }
-        let style = Style::new(&font, 28.0, theme::TEXT);
         let x = SIDE + 14.0;
+        let name = Style::new(&font, 15.0, theme::ACCENT);
+        draw_text(ctx, name, APP_TITLE, x, size.height * 0.82, Align::Left);
+        let style = Style::new(&font, 27.0, theme::TEXT);
         let text = cut(ctx, style, &text, size.width - x);
-        draw_text(ctx, style, &text, x, size.height / 2.0, Align::Left);
+        draw_text(ctx, style, &text, x, size.height * 0.35, Align::Left);
+    })
+}
+
+/// The logo and the name, small, for the top of every other page.
+fn small_sign(ui: &Ui) -> Painted {
+    let (state, font) = (ui.state.clone(), Arc::clone(&ui.fonts.bold));
+    Painted::new(44.0, move |ctx, size| {
+        const SIDE: f64 = 30.0;
+        let middle = size.height / 2.0;
+        if let Art::Ready(rgba, w, h) = state.art(LOGO) {
+            ctx.draw_image_rgba_arc(&rgba, w, h, 4.0, middle - SIDE / 2.0, SIDE, SIDE);
+        }
+        let style = Style::new(&font, 17.0, theme::TEXT);
+        draw_text(ctx, style, APP_TITLE, SIDE + 14.0, middle, Align::Left);
     })
 }
 
@@ -226,24 +246,90 @@ pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
         }
     }
     drop(library);
+    column = playlists::part(ui, column);
     column = column.add(Box::new(Painted::new(22.0, |_, _| {})));
     ui.page("library", width, keeping(ui, column))
+}
+
+/// The top of a page reached from another: the way back, and whose app this is.
+pub fn back(ui: &Ui) -> Box<dyn Widget> {
+    top(ui, fa::CHEVRON_LEFT, "Back")
+}
+
+/// A button that goes back, drawn as `icon`, and the app's name.
+pub fn top(ui: &Ui, icon: char, name: &str) -> Box<dyn Widget> {
+    let s = ui.state.clone();
+    let back = icon_button(
+        &ui.fonts,
+        44.0,
+        Some(theme::CARD),
+        move || (icon, theme::TEXT),
+        name,
+        move || s.back(),
+    );
+    Box::new(
+        FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_margin(BELOW)
+            .add(Box::new(back))
+            .add_flex(Box::new(small_sign(ui)), 1.0),
+    )
+}
+
+/// A button for what can't be undone: `words`, then, for a while, `warning`, and the second tap
+/// does it. `key` names what would be lost.
+pub fn twice(
+    ui: &Ui,
+    key: &str,
+    words: &'static str,
+    warning: &'static str,
+    action: impl Fn() + 'static,
+) -> Box<dyn Widget> {
+    let asked = {
+        let (sure, s, key) = (Rc::clone(&ui.sure), ui.state.clone(), key.to_string());
+        move || {
+            let sure = sure.borrow();
+            sure.0 == key && s.now_ms() - sure.1 < SURE_MS
+        }
+    };
+    let (ask, bold) = (asked.clone(), Arc::clone(&ui.fonts.bold));
+    let button = Painted::new(48.0, move |ctx, size| {
+        let all = Rect::new(0.0, 0.0, size.width, size.height);
+        fill_round(ctx, all, 14.0, theme::CARD);
+        let (words, color) = if ask() {
+            (warning, theme::ACCENT)
+        } else {
+            (words, theme::TEXT_DIM)
+        };
+        let (style, x, y) = (
+            Style::new(&bold, 15.0, color),
+            size.width / 2.0,
+            size.height / 2.0,
+        );
+        draw_text(ctx, style, words, x, y, Align::Center);
+    })
+    .with_margin(Insets {
+        left: 0.0,
+        right: 0.0,
+        top: 28.0,
+        bottom: 0.0,
+    });
+    let (sure, s, key) = (Rc::clone(&ui.sure), ui.state.clone(), key.to_string());
+    let name = format!("{words}; needs two taps");
+    Box::new(tappable(button, 14.0, &name, move || {
+        if asked() {
+            sure.take();
+            action();
+        } else {
+            sure.replace((key.clone(), s.now_ms()));
+        }
+    }))
 }
 
 /// One show: what it is, and its episodes.
 pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    let s = state.clone();
-    let back = icon_button(
-        fonts,
-        44.0,
-        Some(theme::CARD),
-        || (fa::CHEVRON_LEFT, theme::TEXT),
-        "Back",
-        move || s.back(),
-    );
-    let back = back.with_h_anchor(HAnchor::LEFT).with_margin(BELOW);
-    let mut column = FlexColumn::new().add(Box::new(back));
+    let mut column = FlexColumn::new().add(back(ui));
     let library = state.library();
     let Some(show) = library.show(id) else {
         return ui.page(
@@ -310,7 +396,7 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
         .unwrap_or(0);
     let shown = shown.max(reached + PAGE / 2);
     let buttons = match show.kind {
-        Kind::Album => Buttons::Queue,
+        Kind::Album => Buttons::Song,
         _ => Buttons::Both,
     };
     for episode in show.episodes.iter().take(shown) {
@@ -323,10 +409,17 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     }
 
     let (s, key) = (state.clone(), id.to_string());
+    let listed = library.playlists.iter().flat_map(|p| &p.songs);
+    let listed = listed.into_iter().any(|at| at.show == id);
     let (words, warning) = if own_files {
         (
             "Remove, and delete these files",
             "Tap again: deletes the files here",
+        )
+    } else if listed {
+        (
+            "Remove from my library",
+            "Tap again: playlists lose its songs",
         )
     } else {
         (
@@ -334,55 +427,7 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             "Tap again: this forgets your place",
         )
     };
-    let asked = {
-        let (sure, s, key) = (Rc::clone(&ui.sure), state.clone(), key.clone());
-        move || {
-            let sure = sure.borrow();
-            sure.0 == key && s.now_ms() - sure.1 < SURE_MS
-        }
-    };
-    let (sure, ask, bold) = (Rc::clone(&ui.sure), asked.clone(), Arc::clone(&fonts.bold));
-    let remove = Painted::new(48.0, move |ctx, size| {
-        fill_round(
-            ctx,
-            Rect::new(0.0, 0.0, size.width, size.height),
-            14.0,
-            theme::CARD,
-        );
-        let (words, color) = if ask() {
-            (warning, theme::ACCENT)
-        } else {
-            (words, theme::TEXT_DIM)
-        };
-        draw_text(
-            ctx,
-            Style::new(&bold, 15.0, color),
-            words,
-            size.width / 2.0,
-            size.height / 2.0,
-            Align::Center,
-        );
-    })
-    .with_margin(Insets {
-        left: 0.0,
-        right: 0.0,
-        top: 28.0,
-        bottom: 0.0,
-    });
-    let remove = tappable(
-        remove,
-        14.0,
-        "Remove this show; needs two taps",
-        move || {
-            if asked() {
-                sure.take();
-                s.unfollow(&key);
-            } else {
-                sure.replace((key.clone(), s.now_ms()));
-            }
-        },
-    );
-    column = column.add(Box::new(remove));
+    column = column.add(twice(ui, id, words, warning, move || s.unfollow(&key)));
     drop(library);
     ui.page(&format!("show {id}"), width, column)
 }
@@ -530,30 +575,43 @@ fn some(ui: &Ui, key: String, shows: &[Found], few: usize, mut column: FlexColum
     column
 }
 
-/// Who reads the book, and what that takes.
+/// Who reads the book. Each can be heard first.
 fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
     let (state, fonts) = (&ui.state, &ui.fonts);
     let now = voice_of(&show.voice);
-    // Three to a row: the men, then the women.
-    for three in VOICES.chunks(3) {
+    // The men on the left, the women on the right.
+    let (men, women) = VOICES.split_at(VOICES.len() / 2);
+    for pair in men.iter().zip(women) {
         let mut row = FlexRow::new()
             .with_h_anchor(HAnchor::STRETCH)
-            .with_gap(8.0)
+            .with_gap(6.0)
             .with_margin(Insets::from_sides(0.0, 0.0, 6.0, 2.0));
-        for voice in three {
+        for voice in [pair.0, pair.1] {
+            let (s, tap) = (state.clone(), state.clone());
+            let icon = move || {
+                if s.sampled() == Some(voice.id) {
+                    (fa::STOP, theme::ACCENT)
+                } else {
+                    (fa::PLAY, theme::TEXT)
+                }
+            };
+            let name = format!("Hear {}", voice.name);
+            let hear = icon_button(fonts, 44.0, Some(theme::CARD), icon, &name, move || {
+                tap.sample_voice(voice.id)
+            });
             let (s, id) = (state.clone(), show.id.clone());
             let pick = text_button(fonts, voice.name, voice == now, move || {
                 s.set_voice(&id, voice.id)
             });
-            row = row.add_flex(Box::new(pick), 1.0);
+            row = row.add(Box::new(hear)).add_flex(Box::new(pick), 1.0);
         }
         column = column.add(Box::new(row));
     }
     column.add(note(
         fonts,
         &format!(
-            "{}: {}. This device does the reading. It gets the voice once, 65 MB, and keeps the \
-             chapter you are on and the next two, about 60 MB each.",
+            "{}: {}. Press play beside a name to hear it. The first time you listen to a book, \
+             the voices are downloaded once: 65 MB.",
             now.name, now.about
         ),
     ))

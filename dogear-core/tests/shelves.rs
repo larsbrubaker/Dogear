@@ -133,3 +133,41 @@ fn a_shelf_is_searched_by_title_and_author() {
 
     assert!(state.books_to_read_named("it dune").is_empty());
 }
+
+/// Hearing a voice is a recording of it, so nothing is downloaded or read.
+#[test]
+fn a_voice_can_be_heard_before_it_is_chosen() {
+    let (state, platform) = with(book());
+    state.sample_voice("miles");
+    assert_eq!(state.sampled(), Some("miles"));
+    state.sample_voice("delia");
+    state.sample_voice("delia");
+    assert_eq!(state.sampled(), None);
+    assert_eq!(
+        platform.take_calls(),
+        [
+            "sample samples/miles.m4a",
+            "stop sample",
+            "sample samples/delia.m4a",
+            "stop sample"
+        ]
+    );
+    // The book is quiet for it, and quiets it.
+    state.play(&EpisodeRef::new(&book().id, "1"));
+    heard(&state, &platform, 90.0, 1000.0);
+    platform.take_calls();
+    state.sample_voice("hugh");
+    state.audio_paused();
+    assert_eq!(platform.take_calls(), ["pause", "sample samples/hugh.m4a"]);
+    state.toggle();
+    assert_eq!(state.sampled(), None);
+    state.audio_playing();
+    state.sample_voice("hugh");
+    state.sample_ended();
+    assert_eq!(state.sampled(), None);
+    for voice in &dogear_core::shelf::VOICES {
+        let file = dogear_core::shelf::sample_url(voice.id);
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/");
+        assert!(std::path::Path::new(folder).join(file).exists());
+    }
+}

@@ -7,6 +7,7 @@
 //!
 //! Modules, bottom up:
 //! - [`model`]: shows, episodes, progress; the saved library and what follows from it.
+//! - [`playlists`]: songs in your own order.
 //! - [`sync`]: keeping the library in an account, the same on every device.
 //! - [`dates`], [`feed`], [`directory`]: reading podcast feeds and the two search directories.
 //! - [`platform`]: the seam to the browser.
@@ -19,6 +20,7 @@ pub mod feed;
 pub mod fonts;
 pub mod model;
 pub mod platform;
+pub mod playlists;
 pub mod shelf;
 pub mod state;
 pub mod sync;

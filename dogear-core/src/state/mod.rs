@@ -3,11 +3,13 @@
 //! Widgets hold a clone. Lists are rebuilt when [`AppState::version`] moves; the playing
 //! position is read live while painting, so a tick of the clock only repaints.
 //! [`player`] is playback, [`account`] keeps the library in an account, [`adding`] is searching,
-//! following and refreshing, and [`shelves`] what comes with the page and is read aloud.
+//! following and refreshing, [`playlists`] songs in your own order, and [`shelves`] what comes
+//! with the page and is read aloud.
 
 mod account;
 mod adding;
 mod player;
+mod playlists;
 mod shelves;
 
 use std::cell::{Cell, Ref, RefCell};
@@ -32,6 +34,12 @@ pub enum Screen {
     Add,
     /// One show's episodes, by show id.
     Show(String),
+    /// One playlist, by its id.
+    Playlist(String),
+    /// Picking songs for a playlist.
+    Songs(String),
+    /// Picking a playlist for a song.
+    AddTo(EpisodeRef),
     Playing,
 }
 
@@ -115,6 +123,7 @@ impl AppState {
     }
     /// Go to `screen`; Back returns here.
     pub fn open(&self, screen: Screen) {
+        self.stop_sample();
         let from = self.0.screen.replace(screen.clone());
         if from != screen {
             self.0.behind.borrow_mut().push(from);
@@ -124,12 +133,14 @@ impl AppState {
     }
     /// Go to one of the tabs, forgetting the way here.
     pub fn open_tab(&self, screen: Screen) {
+        self.stop_sample();
         self.0.behind.borrow_mut().clear();
         self.0.screen.replace(screen);
         self.0.notice.replace(None);
         self.changed();
     }
     pub fn back(&self) {
+        self.stop_sample();
         let to = self.0.behind.borrow_mut().pop().unwrap_or(Screen::Home);
         self.0.screen.replace(to);
         self.changed();

@@ -27,11 +27,14 @@ pub mod fa {
     pub const CHEVRON_LEFT: char = '\u{f053}';
     pub const CHEVRON_RIGHT: char = '\u{f054}';
     pub const CHEVRON_DOWN: char = '\u{f078}';
+    pub const CHEVRON_UP: char = '\u{f077}';
+    pub const LIST: char = '\u{f03a}';
+    pub const STOP: char = '\u{f04d}';
     pub const FOLDER: char = '\u{f07c}';
     pub const TIMES: char = '\u{f00d}';
     pub const ELLIPSIS: char = '\u{f141}';
 
-    pub const ALL: [char; 18] = [
+    pub const ALL: [char; 21] = [
         PLAY,
         PAUSE,
         UNDO,
@@ -47,6 +50,9 @@ pub mod fa {
         CHEVRON_LEFT,
         CHEVRON_RIGHT,
         CHEVRON_DOWN,
+        CHEVRON_UP,
+        LIST,
+        STOP,
         FOLDER,
         TIMES,
         ELLIPSIS,

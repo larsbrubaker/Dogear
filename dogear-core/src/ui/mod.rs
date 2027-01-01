@@ -3,6 +3,7 @@
 //!
 //! - [`rows`]: the rows and headings lists are made of.
 //! - [`lists`]: home, the library, one show, and Add.
+//! - [`playlists`]: a playlist, and putting songs in one.
 //! - [`playing`]: the full player, and the bar and tabs under every other screen.
 //! - [`car`]: the car view, a few large targets and nothing else.
 
@@ -10,6 +11,7 @@ pub mod car;
 pub mod kit;
 pub mod lists;
 pub mod playing;
+pub mod playlists;
 pub mod rows;
 
 use std::cell::{Cell, RefCell};
@@ -40,6 +42,8 @@ pub struct Ui {
     /// The show whose removal was tapped once, and when. Here because the screen is rebuilt
     /// every few seconds while something plays.
     pub sure: Rc<RefCell<(String, i64)>>,
+    /// The playlist being changed, or empty.
+    pub editing: Rc<RefCell<String>>,
 }
 
 impl Ui {
@@ -77,6 +81,9 @@ fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
         Screen::Library => lists::library(ui, size.width),
         Screen::Add => lists::add(ui, size.width),
         Screen::Show(id) => lists::show(ui, id, size.width),
+        Screen::Playlist(id) => playlists::playlist(ui, id, size.width),
+        Screen::Songs(id) => playlists::songs(ui, id, size.width),
+        Screen::AddTo(at) => playlists::add_to(ui, at, size.width),
         Screen::Home | Screen::Playing => lists::home(ui, size.width),
     };
     let mut column = FlexColumn::new()
@@ -101,6 +108,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         books: Rc::default(),
         shown: Rc::default(),
         sure: Rc::default(),
+        editing: Rc::default(),
     };
     let (s, clock) = (state.clone(), state.clone());
     Box::new(kit::Fitted::new(

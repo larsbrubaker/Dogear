@@ -40,6 +40,7 @@ extern "C" {
     fn dg_play(
         media: &str,
         from: f64,
+        secs: f64,
         speed: f64,
         title: &str,
         show: &str,
@@ -51,6 +52,8 @@ extern "C" {
     fn dg_seek(to: f64);
     fn dg_speed(speed: f64);
     fn dg_stop();
+    fn dg_sample(url: &str);
+    fn dg_stop_sample();
     fn dg_fetch(ticket: f64, url: &str);
     fn dg_art(url: &str);
     fn dg_pick_files();
@@ -95,6 +98,9 @@ impl Calls {
     }
     pub fn ended(&self) {
         self.state.audio_ended();
+    }
+    pub fn sample_ended(&self) {
+        self.state.sample_ended();
     }
     pub fn failed(&self) {
         self.state.audio_failed();
@@ -195,6 +201,7 @@ impl Platform for WebPlatform {
         dg_play(
             &track.media,
             track.start,
+            track.secs,
             track.speed,
             &track.title,
             &track.show,
@@ -216,6 +223,12 @@ impl Platform for WebPlatform {
     }
     fn stop(&self) {
         dg_stop();
+    }
+    fn play_sample(&self, url: &str) {
+        dg_sample(url);
+    }
+    fn stop_sample(&self) {
+        dg_stop_sample();
     }
     fn pick_files(&self) {
         dg_pick_files();

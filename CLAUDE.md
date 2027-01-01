@@ -6,8 +6,8 @@ A podcast and audiobook player on agg-gui, in Rust and WebAssembly. README.md sa
 ## The point
 
 It opens on what you are listening to. Nothing recommends, promotes or fills a gap: if there is
-nothing to continue, say so. A podcast ending stops; only a queue the person made, or a book's own
-next chapter, plays by itself. Hold new features to that.
+nothing to continue, say so. A podcast ending stops; only a queue or playlist the person made, or a
+book's or album's own next part, plays by itself. Hold new features to that.
 
 ## Layout
 
@@ -15,9 +15,11 @@ next chapter, plays by itself. Hold new features to that.
   format), `feed` / `directory` read feeds and searches, `state` is what every tap and audio event
   does, `sync` merges the library with an account's, `platform` is the seam to the browser, `ui` is the screens.
 - `dogear-web`: the browser. `src/page.js` has the audio element, IndexedDB files and fetching.
-  `src/reading.js` decides which chapters to read aloud and keeps them.
+  `src/reading.js` decides which chapters to read aloud and keeps them. One wanted from far in is
+  made from about there, so its sound has a `lead`: seconds before it that were never made.
 - `web`: the page that loads it. `src/reader.ts` makes the sound of a chapter, `public/books` has the
-  books' text, and `scripts/get-voice.ts` gets the voice.
+  books' text, and `scripts/get-voice.ts` gets the voice. `public/samples` has each
+  voice reading the same lines of Monte Cristo: recorded with the same engine, not made there.
 - `shelf` lists what can be added without a search: the books read aloud, and the music of Great
   Friends Games, whose list and sound are in the site's repo (`site/assets/music`).
 

@@ -14,9 +14,19 @@ const VOICES = ["spencer", "hugh", "miles", "maeve", "marlowe", "delia"];
 const RATE = 24000;
 /** Short paragraphs are read together: a word or two alone comes out badly. */
 const PASSAGE = 400;
+/** Wanted from later than this, a chapter isn't made from its beginning. */
+const FAR = 60;
+/** And then from this much earlier, because where that is in the text is an estimate. */
+const BACK = 10;
 
 /** One chapter being read. `sound` grows, and `changed` is called each time it does. */
 export interface Reading {
+  /** Where it is wanted from, and how long the chapter is thought to be, in seconds. */
+  at: number;
+  of: number;
+  /** Where `sound` begins. `secs` counts from the chapter's beginning all the same. */
+  lead: number;
+  started: boolean;
   sound: Blob[];
   secs: number;
   done: boolean;
@@ -120,6 +130,19 @@ function passages(text: string): string[] {
   return out;
 }
 
+/** The passage to begin with, near where it is wanted; says where that is in `into`. */
+function begin(all: string[], into: Reading): number {
+  into.started = true;
+  if (into.at <= FAR || into.of <= into.at) return 0;
+  const letters = all.reduce((sum, passage) => sum + passage.length, 0);
+  const wanted = ((into.at - BACK) / into.of) * letters;
+  let before = 0;
+  let first = 0;
+  while (first < all.length - 1 && before + all[first].length <= wanted) before += all[first++].length;
+  into.lead = into.secs = (before / letters) * into.of;
+  return first;
+}
+
 function samples(pcm: Float32Array): Int16Array<ArrayBuffer> {
   const out = new Int16Array(pcm.length);
   for (let i = 0; i < pcm.length; i++) out[i] = Math.max(-1, Math.min(1, pcm[i])) * 32767;
@@ -169,6 +192,7 @@ async function read(media: string, into: Reading, signal: AbortSignal, progress:
       }
       try {
         const tts = await engine;
+        if (!into.started) next = begin(all, into);
         for (; next < all.length && !signal.aborted; next++) {
           const pieces: Int16Array<ArrayBuffer>[] = [];
           for await (const pcm of tts.stream(all[next], { voice, signal })) pieces.push(samples(pcm));

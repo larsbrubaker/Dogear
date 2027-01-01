@@ -9,6 +9,7 @@
 //! - `place:<show>\n<episode>`: how far you are, and while you are in the middle of it the
 //!   episode too, so it can be resumed before (or without) the show's list being read.
 //! - `queue`: what is up next.
+//! - `playlist:<id>`: its name and its songs.
 //!
 //! Your own files are in one browser only, so nothing about them is sent.
 //!
@@ -23,17 +24,28 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::model::{Episode, EpisodeRef, Kind, Library, Progress, Show, Source};
+use crate::playlists::Playlist;
 use crate::shelf::voice_of;
 
 /// Most entries sent at once; the rest follow in the next request.
 const MAX_SENT: usize = 100;
 /// Most bytes of entries sent at once: a page being closed can only send 64 KB.
 const MAX_SENT_BYTES: usize = 48 * 1024;
-/// The site takes no longer key or value; the queue, one value, may be longer than the others.
+/// The site takes no longer key or value; a list of things to play, the queue or a playlist, is
+/// one value and may be longer than the others.
 const MAX_KEY: usize = 4096;
 const MAX_VALUE: usize = 8 * 1024;
-const MAX_QUEUE: usize = 40 * 1024;
+const MAX_LIST: usize = 40 * 1024;
 const QUEUE: &str = "queue";
+const PLAYLIST: &str = "playlist:";
+
+fn most(key: &str) -> usize {
+    if key == QUEUE || key.starts_with(PLAYLIST) {
+        MAX_LIST
+    } else {
+        MAX_VALUE
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
@@ -70,9 +82,9 @@ struct Mark {
     value: Option<u64>,
 }
 
-/// Raise this with every new `Kind` or `Source`: an older build passed over the entries it couldn't
+/// Raise this with every new `Kind`, `Source` or sort of key: an older build passed over the entries it couldn't
 /// read, and the newer one then asks for all of them again.
-const READS: u32 = 2;
+const READS: u32 = 3;
 
 /// What the account is known to hold, and what it has not confirmed.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -96,6 +108,9 @@ impl Ledger {
         if self.reads != READS {
             self.rev = 0;
             self.reads = READS;
+            // That build also saved the library without its playlists. They weren't removed.
+            self.known.retain(|key, _| !key.starts_with(PLAYLIST));
+            self.pending.retain(|key, _| !key.starts_with(PLAYLIST));
         }
     }
     pub(crate) fn arriving(&mut self) -> Option<&mut Library> {
@@ -151,6 +166,12 @@ impl ShowValue {
 }
 
 #[derive(Serialize, Deserialize)]
+struct PlaylistValue {
+    name: String,
+    songs: Vec<EpisodeRef>,
+}
+
+#[derive(Serialize, Deserialize)]
 struct PlaceValue {
     pos: f64,
     secs: f64,
@@ -191,6 +212,9 @@ fn place_mark(place: &Progress) -> u64 {
     let (pos, secs) = (tenths(place.pos), tenths(place.secs));
     mark(&format!("{pos} {secs} {}", place.done))
 }
+fn playlist_mark(list: &Playlist) -> u64 {
+    mark(&format!("{}\n{}", list.name, queue_mark(&list.songs)))
+}
 fn queue_mark(queue: &[EpisodeRef]) -> u64 {
     mark(
         &queue
@@ -204,7 +228,10 @@ fn queue_mark(queue: &[EpisodeRef]) -> u64 {
 impl Library {
     /// Whether there is anything in it to keep.
     pub fn is_empty(&self) -> bool {
-        self.shows.is_empty() && self.progress.is_empty() && self.queue.is_empty()
+        self.shows.is_empty()
+            && self.progress.is_empty()
+            && self.queue.is_empty()
+            && self.playlists.is_empty()
     }
 
     fn shared_queue(&self) -> Vec<EpisodeRef> {
@@ -224,6 +251,9 @@ impl Library {
                 marks.insert(format!("place:{key}"), place_mark(place));
             }
         }
+        for list in &self.playlists {
+            marks.insert(format!("{PLAYLIST}{}", list.id), playlist_mark(list));
+        }
         let queue = self.shared_queue();
         let ledger = &self.ledger;
         if !queue.is_empty()
@@ -239,6 +269,9 @@ impl Library {
     fn mark_of(&self, key: &str) -> Option<u64> {
         if let Some(id) = key.strip_prefix("show:") {
             return self.show(id).map(show_mark);
+        }
+        if let Some(id) = key.strip_prefix(PLAYLIST) {
+            return self.playlist(id).map(playlist_mark);
         }
         let place = self.progress.get(key.strip_prefix("place:")?);
         place.filter(|place| place.at_ms > 0).map(place_mark)
@@ -283,6 +316,10 @@ impl Library {
         if let Some(id) = key.strip_prefix("show:") {
             return self.show(id).map(|show| json!(ShowValue::of(show)));
         }
+        if let Some(id) = key.strip_prefix(PLAYLIST) {
+            let list = self.playlist(id)?;
+            return Some(json!({ "name": list.name, "songs": list.songs }));
+        }
         let place = key.strip_prefix("place:")?;
         let progress = *self.progress.get(place)?;
         let (show, episode) = place.split_once('\n')?;
@@ -306,7 +343,7 @@ impl Library {
     /// Whether the queue has grown too long for the account, which then keeps an earlier one.
     pub fn queue_too_long(&self) -> bool {
         // None this short can be.
-        self.queue.len() > 8 && json!(self.shared_queue()).to_string().len() > MAX_QUEUE
+        self.queue.len() > 8 && json!(self.shared_queue()).to_string().len() > MAX_LIST
     }
 
     /// The next changes to send: shows first, because the places in them need them.
@@ -320,7 +357,7 @@ impl Library {
                 None => Value::Null,
             };
             let size = value.to_string().len();
-            if size > if key == QUEUE { MAX_QUEUE } else { MAX_VALUE } {
+            if size > most(key) {
                 continue;
             }
             bytes += size + key.len() + 64;
@@ -395,7 +432,8 @@ impl Library {
         }
         match theirs {
             // As it is here already.
-            Incoming::Show(..) | Incoming::Place(..) if self.mark_of(key) == value => {}
+            Incoming::Show(..) | Incoming::Place(..) | Incoming::Playlist(..)
+                if self.mark_of(key) == value => {}
             Incoming::Show(id, Some(show)) => {
                 match self.show_mut(&id) {
                     Some(ours) => {
@@ -424,6 +462,14 @@ impl Library {
             Incoming::Place(place, None) => {
                 self.progress.remove(&place);
                 (taken.anything, taken.places) = (true, true);
+            }
+            Incoming::Playlist(id, list) => {
+                match (self.playlist_mut(&id), list) {
+                    (Some(ours), Some(list)) => *ours = list,
+                    (None, Some(list)) => self.playlists.push(list),
+                    (_, None) => self.playlists.retain(|p| p.id != id),
+                }
+                taken.anything = true;
             }
             Incoming::Queue(queue) => {
                 let mine = self.queue.iter().filter(|at| is_local(&at.show)).cloned();
@@ -510,7 +556,15 @@ impl Library {
                 self.queue.push(at);
             }
         }
-        self.current = guest.current.or(self.current.take());
+        for list in guest.playlists {
+            if self.playlist(&list.id).is_none() {
+                self.playlists.push(list);
+            }
+        }
+        if guest.current.is_some() {
+            self.current = guest.current;
+            self.playing_list = guest.playing_list;
+        }
     }
 }
 
@@ -519,6 +573,7 @@ enum Incoming {
     Show(String, Option<Show>),
     Place(String, Option<(Progress, Option<Episode>)>),
     Queue(Vec<EpisodeRef>),
+    Playlist(String, Option<Playlist>),
 }
 
 impl Incoming {
@@ -550,6 +605,15 @@ impl Incoming {
             };
             return Some(Self::Show(id.into(), Some(show)));
         }
+        if let Some(id) = entry.key.strip_prefix(PLAYLIST) {
+            if value.is_null() {
+                return Some(Self::Playlist(id.into(), None));
+            }
+            let PlaylistValue { name, songs } = Deserialize::deserialize(value).ok()?;
+            let id = id.to_string();
+            let list = Playlist { id, name, songs };
+            return Some(Self::Playlist(list.id.clone(), Some(list)));
+        }
         let place = entry.key.strip_prefix("place:")?;
         if value.is_null() {
             return Some(Self::Place(place.into(), None));
@@ -569,6 +633,7 @@ impl Incoming {
             Self::Show(_, show) => show.as_ref().map(show_mark),
             Self::Place(_, place) => place.as_ref().map(|(progress, _)| place_mark(progress)),
             Self::Queue(queue) => Some(queue_mark(queue)),
+            Self::Playlist(_, list) => list.as_ref().map(playlist_mark),
         }
     }
 }

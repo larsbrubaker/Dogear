@@ -60,6 +60,11 @@ pub fn with_voice(media: &str, voice: &str) -> String {
     }
 }
 
+/// A few seconds of a voice, each reading the same lines.
+pub fn sample_url(voice: &str) -> String {
+    format!("samples/{voice}.m4a")
+}
+
 /// Where the parts of the show `id` on `list` are.
 pub fn parts_url(list: &str, id: &str) -> String {
     match list {
