@@ -648,3 +648,48 @@ fn replacing_a_native_connection_cancels_an_outstanding_library_read() {
     mac.settle(&site, "ann");
     assert_eq!(mac.shows(), ["pod", "book"]);
 }
+
+#[test]
+fn phone_page_turn_reaches_read_to_me_on_a_new_and_a_paused_mac() {
+    use dogear_core::shelf::{shows, BOOKS};
+    use dogear_core::state::BookMode::Listen;
+
+    let site = Site::new();
+    let phone = Device::new();
+    phone.open(&site, "ann");
+    let book = shows(
+        r#"{"shows":[{"id":"b","kind":"book","title":"Book","episodes":[
+        {"id":"001","title":"One","media":"read:b/001","secs":600}]}]}"#,
+        BOOKS,
+        1,
+    )
+    .unwrap()
+    .remove(0);
+    let chapter = EpisodeRef::new(&book.id, "001");
+    phone.state.follow(book);
+    phone.state.set_voice(&chapter.show, "delia");
+    phone.state.read_book(&chapter);
+    phone.state.passages();
+    let passage = "One two three four";
+    phone
+        .state
+        .chapter_text(1, vec!["Beginning".into(), passage.into()]);
+    phone.settle(&site, "ann");
+    let mac = Device::new();
+    for (minute, word) in [(1, "two"), (30, "three")] {
+        let anchor = 1. + passage.find(word).unwrap() as f64 / passage.len() as f64;
+        phone.at(minute).state.turn_page(anchor);
+        phone.settle(&site, "ann");
+        mac.at(minute + 10).open(&site, "ann");
+        assert_eq!(mac.state.current(), Some(chapter.clone()));
+        mac.state.read_book(&chapter);
+        assert_eq!(mac.state.cursor(&[]), anchor);
+        mac.state.set_book_mode(Listen);
+        let track = mac.platform.last_track().unwrap();
+        assert_eq!(track.cursor, Some(anchor));
+        assert_eq!(track.media, "read:delia/b/001");
+        mac.state.audio_playing();
+        mac.state.audio_paused();
+        mac.settle(&site, "ann");
+    }
+}

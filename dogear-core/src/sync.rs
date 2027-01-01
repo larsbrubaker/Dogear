@@ -567,8 +567,6 @@ impl Library {
 
     /// The account's own shows stay as they are, and the later of two places is kept.
     fn absorb(&mut self, guest: Library) {
-        #[cfg(feature = "mac-speech")]
-        self.mac_voices.extend(guest.mac_voices);
         self.modes.extend(guest.modes);
         for show in guest.shows {
             if self.show(&show.id).is_none() {

@@ -446,7 +446,16 @@ impl AppState {
         }
         self.keep_place();
         self.save();
-        self.tell("That didn't play. Your place is kept. Press play to try again.");
+        let needs_voice = self.current().is_some_and(|at| {
+            self.library()
+                .show(&at.show)
+                .is_some_and(|s| s.read_aloud().is_some())
+        });
+        if needs_voice && self.keeping() == super::Keeping::Guest {
+            self.tell("Sign in from Library to download voices. Your place is kept.");
+        } else {
+            self.tell("That didn't play. Your place is kept. Press play to try again.");
+        }
     }
 
     /// The page is going away or to the background.

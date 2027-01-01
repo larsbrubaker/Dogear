@@ -1,14 +1,16 @@
-//! AVFoundation reports speech offsets in UTF-8 bytes. Keep those offsets and
-//! passage anchors together so resizing and changing mode never change the word.
+//! Native audio transport. The same text anchors drive Phonon and the reader.
 use crate::chapter;
+use crate::phonon::{self, Message};
 use dogear_core::{platform::Track, AppState};
+use std::path::PathBuf;
 use std::{
     ffi::{c_char, CStr, CString},
     path::Path,
 };
 
 extern "C" {
-    fn de_speak(text: *const c_char, locale: *const c_char, speed: f64, sample: i32);
+    fn de_passage(data: *const u8, len: usize, speed: f64) -> i32;
+    fn de_sample(file: *const c_char);
     fn de_play(source: *const c_char, at: f64, speed: f64, local: i32);
     fn de_pause(paused: i32);
     fn de_seek(pos: f64);
@@ -22,16 +24,14 @@ extern "C" {
     fn de_clear_paths();
 }
 
-// Only the event loop invokes the bridge. Cocoa copies strings before returning.
-fn speak(text: &str, locale: &str, speed: f64, sample: bool) {
-    let text = CString::new(text.replace('\0', " ")).unwrap();
-    let locale = CString::new(locale).unwrap();
-    unsafe { de_speak(text.as_ptr(), locale.as_ptr(), speed, sample as i32) }
-}
-
 pub fn sample(path: &str) {
-    let locale = path.trim_start_matches("samples/").trim_end_matches(".m4a");
-    speak("You don't know about me without you have read a book by the name of The Adventures of Tom Sawyer.",locale,1.,true)
+    let path = dogear_core::shelf::VOICES
+        .iter()
+        .find(|v| dogear_core::shelf::sample_url(v.id) == path);
+    if let Some(v) = path {
+        let name = CString::new(dogear_core::shelf::sample_url(v.id)).unwrap();
+        unsafe { de_sample(name.as_ptr()) }
+    }
 }
 pub fn stop_sample() {
     unsafe { de_stop_sample() }
@@ -57,13 +57,16 @@ pub fn files() -> Option<Vec<String>> {
 struct Speech {
     text: String,
     starts: Vec<usize>,
-    locale: String,
+    voice: String,
     secs: f64,
     base: usize,
+    end: usize,
+    cache: PathBuf,
+    job: Option<phonon::Job>,
     offset: usize,
 }
 impl Speech {
-    fn new(parts: Vec<String>, locale: &str, secs: f64) -> Option<Self> {
+    fn new(parts: Vec<String>, voice: &str, secs: f64) -> Option<Self> {
         let mut text = String::new();
         let mut starts = Vec::new();
         for part in parts {
@@ -79,9 +82,12 @@ impl Speech {
         Some(Self {
             text,
             starts,
-            locale: locale.into(),
+            voice: voice.into(),
             secs,
             base: 0,
+            end: 0,
+            cache: PathBuf::new(),
+            job: None,
             offset: 0,
         })
     }
@@ -112,9 +118,32 @@ impl Speech {
         let i = self.starts.partition_point(|&n| n <= self.offset) - 1;
         i as f64 + ((self.offset - self.starts[i]) as f64 / self.len(i).max(1) as f64).min(0.999999)
     }
-    fn start(&mut self, speed: f64) {
-        self.base = self.offset;
-        speak(&self.text[self.base..], &self.locale, speed, false);
+    fn start(&mut self) {
+        unsafe { de_stop() }
+        self.job = Some(phonon::start(
+            self.cache.clone(),
+            self.voice.clone(),
+            self.text.clone(),
+            self.starts.clone(),
+            self.offset,
+        ));
+    }
+
+    fn next(&mut self, speed: f64) -> Result<i32, Event> {
+        use std::sync::mpsc::TryRecvError;
+        match self.job.as_ref().unwrap().messages.try_recv() {
+            Ok(Message::Progress(p)) => Err(Event::Progress(p)),
+            Ok(Message::Audio { wav, start, end }) => {
+                self.base = start;
+                self.offset = start;
+                self.end = end;
+                Ok(unsafe { de_passage(wav.as_ptr(), wav.len(), speed) })
+            }
+            Ok(Message::End) => Ok(3),
+            Ok(Message::Login) => Ok(-2),
+            Ok(Message::Failed) | Err(TryRecvError::Disconnected) => Ok(-1),
+            Err(TryRecvError::Empty) => Ok(1),
+        }
     }
 }
 #[derive(Default)]
@@ -127,6 +156,8 @@ pub struct Audio {
 }
 pub enum Event {
     Waiting,
+    Progress(Option<u32>),
+    Login,
     Playing,
     Paused,
     End,
@@ -136,6 +167,13 @@ pub enum Event {
 impl Event {
     pub fn send(self, state: &AppState) {
         match self {
+            Self::Progress(p) => state.audio_readying(p),
+            Self::Login => {
+                state.audio_failed();
+                state.connection_error(
+                    "Connect to Great Friends Games in Library to download voices.",
+                );
+            }
             Self::Waiting => state.audio_waiting(),
             Self::Playing => state.audio_playing(),
             Self::Paused => state.audio_paused(),
@@ -155,17 +193,18 @@ impl Audio {
         self.speed = track.speed;
         self.failed = true;
         if let Some(value) = track.media.strip_prefix("read:") {
-            let Some((locale, part)) = value.split_once('/') else {
+            let Some((voice, part)) = value.split_once('/') else {
                 return;
             };
             let Some((book, id)) = part.split_once('/') else {
                 return;
             };
-            let Some(mut reading) = Speech::new(chapter(root, book, id), locale, track.secs) else {
+            let Some(mut reading) = Speech::new(chapter(root, book, id), voice, track.secs) else {
                 return;
             };
             reading.move_to(track.start, track.cursor);
-            reading.start(self.speed);
+            reading.cache = files.parent().unwrap().join("phonon-1");
+            reading.start();
             self.speech = Some(reading);
         } else {
             let (source, local) = if let Some(key) = track
@@ -190,33 +229,19 @@ impl Audio {
     }
     pub fn pause(&mut self, paused: bool) {
         self.paused = paused;
-        if !paused {
-            if let Some(s) = &mut self.speech {
-                s.start(self.speed);
-                return;
-            }
-        }
         unsafe { de_pause(paused as i32) }
     }
     pub fn seek(&mut self, pos: f64) {
         if let Some(s) = &mut self.speech {
             s.move_to(pos, None);
-            if !self.paused {
-                s.start(self.speed)
-            }
+            s.start();
         } else {
             unsafe { de_seek(pos) }
         }
     }
     pub fn rate(&mut self, speed: f64) {
         self.speed = speed;
-        if let Some(s) = &mut self.speech {
-            if !self.paused {
-                s.start(speed)
-            }
-        } else {
-            unsafe { de_rate(speed) }
-        }
+        unsafe { de_rate(speed) }
     }
     pub fn poll(&mut self) -> Option<Event> {
         let (mut pos, mut secs) = (0., 0.);
@@ -225,12 +250,28 @@ impl Audio {
         } else {
             unsafe { de_poll(&mut pos, &mut secs) }
         };
+        let status = if let Some(s) = &mut self.speech {
+            if self.paused {
+                4
+            } else if status == 0 || status == 3 {
+                match s.next(self.speed) {
+                    Ok(status) => status,
+                    Err(e) => return Some(e),
+                }
+            } else {
+                status
+            }
+        } else {
+            status
+        };
         let changed = self.status != status;
         self.status = status;
         match status {
-            -1 | 3 => {
+            -2 | -1 | 3 => {
                 self.stop();
-                Some(if status == 3 {
+                Some(if status == -2 {
+                    Event::Login
+                } else if status == 3 {
                     Event::End
                 } else {
                     Event::Failed
@@ -241,7 +282,13 @@ impl Audio {
             2 if changed => Some(Event::Playing),
             2 => {
                 if let Some(s) = &mut self.speech {
-                    s.offset = (s.base + pos as usize).min(s.text.len() - 1);
+                    let fraction = if secs > 0. {
+                        (pos / secs).clamp(0., 1.)
+                    } else {
+                        0.
+                    };
+                    s.offset =
+                        (s.base + ((s.end - s.base) as f64 * fraction) as usize).min(s.end - 1);
                     Some(Event::Time(
                         s.secs * s.offset as f64 / s.text.len() as f64,
                         s.secs,
@@ -258,7 +305,12 @@ impl Audio {
 
 #[test]
 fn speech_resumes_on_utf8_words_in_the_requested_passage() {
-    let mut s = Speech::new(vec!["First".into(), "“Café” for two".into()], "en-US", 100.).unwrap();
+    let mut s = Speech::new(
+        vec!["First".into(), "“Café” for two".into()],
+        "spencer",
+        100.,
+    )
+    .unwrap();
     s.move_to(0., Some(1.));
     assert_eq!(s.cursor(), 1.);
     s.move_to(52., None);

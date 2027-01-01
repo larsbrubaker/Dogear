@@ -15,7 +15,9 @@ in the browser. On your phone, sign in at [dogear.stream](https://dogear.stream/
 the same account. Choose **Continue** to resume. Pause before switching devices so the
 latest position has time to sync.
 
-The Mac app bundles 181 classics and uses macOS voices. Your Mac voice, text size,
+The Mac app bundles 181 classics. It uses the same six Phonon voices as the website.
+Sign in to download the model (65 MB) and your chosen speaker when you first listen. Both are cached for offline listening. Reading silently needs neither.
+Your narrator choice syncs per book. Text size,
 reading mode and appearance stay on that device. The shared bookmark includes a passage
 position when available, so it can follow a different narrator. Audio files you add
 stay on the device where you added them. Changes made offline wait for a connection.
@@ -63,7 +65,7 @@ override it on this device.
 Dog Ear reads classic books aloud, on your own device, in any of six voices: search for one by title
 or author, or look through them on **Add**.
 [Phonon](https://huggingface.co/gradium/phonon-31m-en) makes the sound in the browser, on the
-graphics chip where it can. It gets the voices once (65 MB), then makes the chapter you are on and
+graphics chip where it can. The browser downloads the model after sign-in, then makes the chapter you are on and
 the next two, and keeps those until you are past them. Each voice has a recorded sample to hear
 first, and another can be chosen at any point. Nothing you hear is sent anywhere. The texts are from [Standard Ebooks](https://standardebooks.org).
 
@@ -98,7 +100,7 @@ cd web && bun install && bun run dev    # http://localhost:5173, and your networ
 ```
 
 For the universal Mac app, use Xcode command line tools and the sibling checkouts
-above. The native crate has a separate lockfile so the web build stays independent.
+above. Use Rust 1.101.0. The native crate has a separate lockfile so the web build stays independent.
 The first native release used agg-gui `7f1b1248`, agg-rust `1786c44c` and tess2-rust
 `0101e734` in a standalone checkout.
 

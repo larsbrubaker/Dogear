@@ -150,10 +150,6 @@ pub struct Library {
     /// By [`EpisodeRef::key`].
     pub(crate) progress: HashMap<String, Progress>,
     pub(crate) modes: HashMap<String, crate::state::BookMode>,
-    // macOS voices and web voices have different IDs. Never publish a Mac
-    // locale over the narrator selected on the phone.
-    #[cfg(feature = "mac-speech")]
-    pub(crate) mac_voices: HashMap<String, String>,
     /// Synced text anchors, valid only for the matching progress timestamp.
     pub(crate) cursors: HashMap<String, (i64, f64)>,
     pub queue: Vec<EpisodeRef>,
@@ -169,10 +165,6 @@ pub struct Library {
 
 impl Library {
     pub(crate) fn narrator<'a>(&'a self, show: &'a Show) -> &'a str {
-        #[cfg(feature = "mac-speech")]
-        if let Some(id) = self.mac_voices.get(&show.id) {
-            return id;
-        }
         &show.voice
     }
 
@@ -245,8 +237,6 @@ impl Library {
         // Its feed may no longer list everything you heard of it.
         let prefix = EpisodeRef::new(id, "").key();
         self.modes.remove(id);
-        #[cfg(feature = "mac-speech")]
-        self.mac_voices.remove(id);
         self.cursors.retain(|key, _| !key.starts_with(&prefix));
         self.progress.retain(|key, _| !key.starts_with(&prefix));
         self.queue.retain(|at| at.show != id);

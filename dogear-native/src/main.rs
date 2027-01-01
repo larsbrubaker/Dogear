@@ -1,6 +1,7 @@
 //! Native macOS shell for the shared Dog Ear widget tree.
 mod account;
 mod audio;
+mod phonon;
 use agg_gui::{animation::request_draw_after, App, ThemePreference, Visuals};
 use agg_gui_shell::{run, Frame, ShellConfig, ShellError, ShellHost};
 use dogear_core::{
@@ -421,7 +422,7 @@ fn passages_match_the_reader() {
 }
 
 #[test]
-fn mac_voice_keeps_the_web_narrator_on_the_account() {
+fn mac_and_web_share_the_narrator_on_the_account() {
     use dogear_core::{
         model::EpisodeRef,
         platform::RecordingPlatform,
@@ -434,8 +435,10 @@ fn mac_voice_keeps_the_web_narrator_on_the_account() {
     book.voice = "hugh".into();
     let at = EpisodeRef::new(&book.id, "001");
     state.follow(book);
-    state.set_voice(&at.show, "en-IE");
     state.play(&at);
-    assert_eq!(platform.last_track().unwrap().media, "read:en-IE/b/001");
-    assert_eq!(state.library().show(&at.show).unwrap().voice, "hugh");
+    assert_eq!(platform.last_track().unwrap().media, "read:hugh/b/001");
+    state.set_voice(&at.show, "maeve");
+    state.play(&at);
+    assert_eq!(platform.last_track().unwrap().media, "read:maeve/b/001");
+    assert_eq!(state.library().show(&at.show).unwrap().voice, "maeve");
 }

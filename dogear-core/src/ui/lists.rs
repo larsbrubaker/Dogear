@@ -114,7 +114,7 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
         Keeping::Browser => column,
         Keeping::Guest => {
             let s = state.clone();
-            let label = if cfg!(feature = "mac-speech") {
+            let label = if cfg!(feature = "native-mac") {
                 "Connect to Great Friends Games"
             } else {
                 "Sign in"
@@ -664,21 +664,17 @@ fn voices(ui: &Ui, show: &Show, mut column: FlexColumn) -> FlexColumn {
         }
         column = column.add(Box::new(row));
     }
-    #[cfg(feature = "mac-speech")]
-    return column.add(note(
-        fonts,
-        &format!(
-            "{}. Press play to hear the macOS voice. Unavailable voices use the system default.",
-            now.about
-        ),
-    ));
-    #[cfg(not(feature = "mac-speech"))]
     column.add(note(
         fonts,
         &format!(
-            "{}: {}. Press play beside a name to hear it. The first time you listen to a book, \
-             the voices are downloaded once: 65 MB.",
-            now.name, now.about
+            "{}. {}. {}",
+            now.name,
+            now.about,
+            if state.keeping() == Keeping::Guest {
+                "Sign in from Library to preview or download voices (65 MB)."
+            } else {
+                "Press play beside a name to hear it. The voice model downloads on first use (65 MB)."
+            }
         ),
     ))
 }

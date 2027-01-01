@@ -121,14 +121,9 @@ impl AppState {
         let longer = voice_of(voice).pace / voice_of(&was).pace;
         {
             let mut library = self.0.library.borrow_mut();
-            #[cfg(feature = "mac-speech")]
-            library.mac_voices.insert(show.into(), voice.into());
             let mut ids = Vec::new();
             if let Some(show) = library.show_mut(show) {
-                #[cfg(not(feature = "mac-speech"))]
-                {
-                    show.voice = voice.into();
-                }
+                show.voice = voice.into();
                 ids.extend(show.episodes.iter().map(|e| e.id.clone()));
             }
             for id in ids {

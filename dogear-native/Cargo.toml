@@ -1,6 +1,6 @@
 [package]
 name = "dogear"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 description = "Dog Ear desktop reader and audio player for macOS"
@@ -8,12 +8,14 @@ description = "Dog Ear desktop reader and audio player for macOS"
 [workspace]
 
 [dependencies]
-dogear-core = { path = "../dogear-core", features = ["mac-speech"] }
+dogear-core = { path = "../dogear-core", features = ["native-mac"] }
 agg-gui-shell = { path = "../../agg-gui/agg-gui-shell" }
 agg-gui = { path = "../../agg-gui/agg-gui" }
 image = { version = "0.25", default-features = false, features = ["png","jpeg","webp","gif"] }
 dirs = "6"
 serde_json = "1"
+ptts = { version = "=0.10.2", features = ["hf", "accelerate"] }
+sha2 = "0.11"
 
 [patch.crates-io]
 agg-gui = { path = "../../agg-gui/agg-gui" }
