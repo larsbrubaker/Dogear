@@ -619,6 +619,11 @@ impl Widget for SeekBar {
             let words = format!("{} left", crate::dates::length(left));
             draw_text(ctx, style, &words, w, 9.0 * s, Align::Right);
         }
+        // Between them, the same of the whole book; the car stays plain.
+        if let Some(left) = self.state.book_left().filter(|_| self.pages) {
+            let words = format!("Book: {} left", crate::book_time::about(left));
+            draw_text(ctx, style, &words, w / 2.0, 9.0 * s, Align::Center);
+        }
     }
     fn on_event(&mut self, event: &Event) -> EventResult {
         let secs = self.state.duration();

@@ -14,6 +14,7 @@
 //! - [`state`]: `AppState`, everything a tap or an audio event does.
 //! - [`theme`], [`fonts`], [`ui`]: how it looks.
 
+mod book_time;
 pub mod dates;
 pub mod directory;
 pub mod feed;

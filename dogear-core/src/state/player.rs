@@ -54,6 +54,13 @@ impl AppState {
     pub fn duration(&self) -> f64 {
         self.0.playback.secs.get()
     }
+    /// How much of the book that plays is left, at the speed it is playing.
+    pub fn book_left(&self) -> Option<f64> {
+        let left = self
+            .library()
+            .book_left(&self.current()?, self.position())?;
+        Some(left / self.speed())
+    }
     pub fn sleep(&self) -> Sleep {
         self.0.playback.sleep.get()
     }
@@ -70,12 +77,10 @@ impl AppState {
             return;
         };
         let progress = library.progress(&at);
-        let listed = library.find(&at).map_or(0.0, |(_, e)| e.secs);
         self.0.playback.pos.set(progress.pos);
-        let secs = if progress.secs > 0.0 {
-            progress.secs
-        } else {
-            listed
+        let secs = match library.find(&at) {
+            Some((show, episode)) => library.secs_of(show, episode),
+            None => progress.secs,
         };
         self.0.playback.secs.set(secs);
     }
@@ -115,11 +120,7 @@ impl AppState {
             Kind::Album => progress.pos,
             _ => resume_at(progress, now),
         };
-        let secs = if progress.secs > 0.0 {
-            progress.secs
-        } else {
-            episode.secs
-        };
+        let secs = library.secs_of(show, episode);
         let next = match show.read_aloud() {
             Some(_) => {
                 let rest = show.episodes.iter().skip_while(|e| e.id != at.episode);

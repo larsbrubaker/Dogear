@@ -347,6 +347,7 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     };
 
     let (cover, s, f) = (Cover::of(show), state.clone(), fonts.clone());
+    let long = library.book_words(id);
     column = column.add(Box::new(
         Painted::new(132.0, move |ctx, size| {
             let side = size.height;
@@ -362,6 +363,10 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             let style = Style::new(&f.ui, 14.0, theme::TEXT_DIM);
             let author = cut(ctx, style, &cover.author, room);
             draw_text(ctx, style, &author, x, y, Align::Left);
+            if let Some(long) = &long {
+                let long = cut(ctx, style, long, room);
+                draw_text(ctx, style, &long, x, y - 22.0, Align::Left);
+            }
         })
         .with_margin(BELOW),
     ));

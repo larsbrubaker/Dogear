@@ -168,6 +168,9 @@ fn every_screen_paints_at_every_size() {
         h.check("show");
         h.state.open(Screen::Playing);
         h.check("playing");
+        h.state.play(&EpisodeRef::new("holmes", "e1"));
+        h.state.open(Screen::Playing);
+        h.check("playing-book");
         h.state.open_tab(Screen::Add);
         h.state.find("sherlock");
         let asked = h.platform.fetches.take();

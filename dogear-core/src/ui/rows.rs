@@ -151,7 +151,7 @@ fn standing(ui: &Ui, at: &EpisodeRef) -> (String, Option<f64>, bool) {
         return (String::new(), None, false);
     };
     let p = library.progress(at);
-    let secs = if p.secs > 0.0 { p.secs } else { episode.secs };
+    let secs = library.secs_of(show, episode);
     // A song is never done with.
     if p.done && show.kind == Kind::Album {
         return (dates::length(secs), None, false);
