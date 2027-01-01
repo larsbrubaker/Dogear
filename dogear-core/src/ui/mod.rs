@@ -95,7 +95,7 @@ fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
     if let Some(bar) = playing::bar(ui) {
         column = column.add(bar);
     }
-    Box::new(column.add(playing::tabs(ui, &screen)))
+    Box::new(column.add(playing::tabs(ui)))
 }
 
 /// The root widget.

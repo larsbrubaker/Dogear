@@ -64,6 +64,8 @@ extern "C" {
     fn dg_send_sync(request: &str) -> bool;
     fn dg_sign_in();
     fn dg_forget(key: &str);
+    fn dg_way() -> Option<String>;
+    fn dg_save_way(way: &str);
 }
 
 // Named here so that it is put beside page.js, which imports it.
@@ -167,6 +169,12 @@ impl Platform for WebPlatform {
     fn save(&self, library: &str) {
         // Full or blocked storage (a private window) means this visit isn't kept.
         let _ = self.storage.save(library);
+    }
+    fn load_way(&self) -> Option<String> {
+        dg_way()
+    }
+    fn save_way(&self, way: &str) {
+        dg_save_way(way);
     }
     fn load_account(&self, account: &str) -> Option<String> {
         account_storage(account).load()

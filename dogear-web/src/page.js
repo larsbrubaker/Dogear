@@ -418,6 +418,15 @@ export function dg_sign_in() {
   window.dispatchEvent(new CustomEvent('gfg:signin'));
 }
 
+// The open screen, for this tab only: a reload keeps it, a new visit starts on Continue.
+const WAY_KEY = 'dogear.way';
+export function dg_way() {
+  try { return sessionStorage.getItem(WAY_KEY) ?? undefined; } catch { return undefined; }
+}
+export function dg_save_way(way) {
+  try { sessionStorage.setItem(WAY_KEY, way); } catch {}
+}
+
 export function dg_forget(key) {
   try { localStorage.removeItem(key); } catch {}
 }

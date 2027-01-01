@@ -3,11 +3,12 @@
 //! Widgets hold a clone. Lists are rebuilt when [`AppState::version`] moves; the playing
 //! position is read live while painting, so a tick of the clock only repaints.
 //! [`player`] is playback, [`account`] keeps the library in an account, [`adding`] is searching,
-//! following and refreshing, [`playlists`] songs in your own order, and [`shelves`] what comes
+//! following and refreshing, [`places`] the screens, [`playlists`] songs in your own order, and [`shelves`] what comes
 //! with the page and is read aloud.
 
 mod account;
 mod adding;
+mod places;
 mod player;
 mod playlists;
 mod shelves;
@@ -25,23 +26,8 @@ use crate::platform::Platform;
 pub use account::Keeping;
 use adding::Want;
 pub use adding::{Search, SearchList};
+pub use places::Screen;
 pub use player::Sleep;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Screen {
-    Home,
-    Library,
-    Add,
-    /// One show's episodes, by show id.
-    Show(String),
-    /// One playlist, by its id.
-    Playlist(String),
-    /// Picking songs for a playlist.
-    Songs(String),
-    /// Picking a playlist for a song.
-    AddTo(EpisodeRef),
-    Playing,
-}
 
 /// A show's picture.
 #[derive(Clone)]
@@ -91,6 +77,7 @@ impl AppState {
             next_ticket: Cell::new(1),
         }));
         state.show_saved_place();
+        state.return_to_way();
         state
     }
 
@@ -116,34 +103,6 @@ impl AppState {
     }
     pub fn now_ms(&self) -> i64 {
         self.0.platform.now_ms()
-    }
-
-    pub fn screen(&self) -> Screen {
-        self.0.screen.borrow().clone()
-    }
-    /// Go to `screen`; Back returns here.
-    pub fn open(&self, screen: Screen) {
-        self.stop_sample();
-        let from = self.0.screen.replace(screen.clone());
-        if from != screen {
-            self.0.behind.borrow_mut().push(from);
-        }
-        self.0.notice.replace(None);
-        self.changed();
-    }
-    /// Go to one of the tabs, forgetting the way here.
-    pub fn open_tab(&self, screen: Screen) {
-        self.stop_sample();
-        self.0.behind.borrow_mut().clear();
-        self.0.screen.replace(screen);
-        self.0.notice.replace(None);
-        self.changed();
-    }
-    pub fn back(&self) {
-        self.stop_sample();
-        let to = self.0.behind.borrow_mut().pop().unwrap_or(Screen::Home);
-        self.0.screen.replace(to);
-        self.changed();
     }
 
     pub fn car_view(&self) -> bool {

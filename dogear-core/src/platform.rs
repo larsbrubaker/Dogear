@@ -44,6 +44,11 @@ pub trait Platform {
     fn load(&self) -> Option<String>;
     fn save(&self, library: &str);
 
+    /// The screen that was open and the way back from it, when this page was loaded before in the
+    /// same tab. Nothing in a new one.
+    fn load_way(&self) -> Option<String>;
+    fn save_way(&self, way: &str);
+
     // A copy for each account that has signed in here, beside the guest's (`load`, `save`).
     fn load_account(&self, account: &str) -> Option<String>;
     /// Returns whether it was saved: a browser's storage can be full.
@@ -85,6 +90,7 @@ pub trait Platform {
 pub struct RecordingPlatform {
     pub now: Cell<i64>,
     pub saved: RefCell<Option<String>>,
+    pub way: RefCell<Option<String>>,
     pub fetches: RefCell<Vec<(u64, String)>>,
     pub calls: RefCell<Vec<String>>,
     pub tracks: RefCell<Vec<Track>>,
@@ -119,6 +125,12 @@ impl Platform for RecordingPlatform {
     }
     fn save(&self, library: &str) {
         self.saved.replace(Some(library.into()));
+    }
+    fn load_way(&self) -> Option<String> {
+        self.way.borrow().clone()
+    }
+    fn save_way(&self, way: &str) {
+        self.way.replace(Some(way.into()));
     }
     fn load_account(&self, account: &str) -> Option<String> {
         self.accounts.borrow().get(account).cloned()

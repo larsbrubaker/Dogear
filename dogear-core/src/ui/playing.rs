@@ -26,23 +26,18 @@ fn margin(top: f64, bottom: f64) -> Insets {
 }
 
 /// The tabs along the bottom.
-pub fn tabs(ui: &Ui, screen: &Screen) -> Box<dyn Widget> {
+pub fn tabs(ui: &Ui) -> Box<dyn Widget> {
     let mut row = FlexRow::new()
         .with_h_anchor(HAnchor::STRETCH)
         .with_gap(0.0)
         .with_background(theme::CARD);
-    let on = match screen {
-        Screen::Show(_) | Screen::Playlist(_) | Screen::Songs(_) | Screen::AddTo(_) => {
-            &Screen::Library
-        }
-        other => other,
-    };
+    let on = ui.state.tab();
     for (to, icon, name) in [
         (Screen::Home, fa::BOOKMARK, "Continue"),
         (Screen::Library, fa::BOOKS, "Library"),
         (Screen::Add, fa::PLUS, "Add"),
     ] {
-        let color = if *on == to {
+        let color = if on == to {
             theme::ACCENT
         } else {
             theme::TEXT_DIM
@@ -72,7 +67,10 @@ pub fn tabs(ui: &Ui, screen: &Screen) -> Box<dyn Widget> {
             );
         });
         row = row.add_flex(
-            Box::new(tappable(tab, 0.0, name, move || s.open_tab(to.clone()))),
+            Box::new(tappable(tab, 0.0, name, move || match &to {
+                Screen::Home => s.open_continue(),
+                to => s.open_tab(to.clone()),
+            })),
             1.0,
         );
     }
