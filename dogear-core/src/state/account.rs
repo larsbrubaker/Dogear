@@ -88,6 +88,17 @@ impl AppState {
         }
     }
 
+    pub fn can_upload_books(&self) -> bool {
+        self.0.platform.can_upload_books()
+    }
+    pub fn upload_books(&self) {
+        if let Some(account) = self.0.account.id.borrow().as_deref() {
+            self.0.platform.upload_books(account);
+        } else {
+            self.sign_in();
+        }
+    }
+
     pub fn show_catalog_link(&self) -> bool {
         self.0.platform.show_catalog_link()
     }

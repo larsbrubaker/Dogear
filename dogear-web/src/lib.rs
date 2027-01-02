@@ -59,6 +59,7 @@ extern "C" {
     fn dg_fetch(ticket: f64, url: &str);
     fn dg_art(url: &str);
     fn dg_pick_files();
+    fn dg_upload_books(account: &str);
     fn dg_delete_file(key: &str);
 
     fn dg_watch_site();
@@ -137,6 +138,10 @@ impl Calls {
     }
     pub fn shown(&self) {
         self.state.refresh_stale();
+    }
+    pub fn uploaded_books(&self) {
+        self.state.site_ready();
+        self.state.open_tab(dogear_core::Screen::Library);
     }
     pub fn site_ready(&self) {
         self.state.site_ready();
@@ -277,6 +282,12 @@ impl Platform for WebPlatform {
     }
     fn stop_sample(&self) {
         dg_stop_sample();
+    }
+    fn can_upload_books(&self) -> bool {
+        true
+    }
+    fn upload_books(&self, account: &str) {
+        dg_upload_books(account);
     }
     fn pick_files(&self) {
         dg_pick_files();

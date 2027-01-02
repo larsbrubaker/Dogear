@@ -146,45 +146,8 @@ fn small_sign(ui: &Ui) -> Painted {
     })
 }
 
-/// Where the library is kept, on a site with accounts; elsewhere, nothing.
-pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
-    let (state, fonts) = (&ui.state, &ui.fonts);
-    let column = match state.keeping() {
-        Keeping::Browser => column,
-        Keeping::Guest => {
-            let s = state.clone();
-            let label = if cfg!(feature = "native-mac") {
-                "Connect to Great Friends Games"
-            } else {
-                "Sign in"
-            };
-            column
-                .add(note(
-                    fonts,
-                    "Sign in to have your shows, your place in each and your queue on every device.",
-                ))
-                .add(Box::new(text_button(fonts, label, false, move || {
-                    s.sign_in()
-                })))
-        }
-        Keeping::Account if state.library().queue_too_long() => column.add(note(
-            fonts,
-            "Kept in your Great Friends Games account, all but your queue: it has grown too long. \
-             Take some out and it will be kept again.",
-        )),
-        Keeping::Account => column.add(note(
-            fonts,
-            "Kept in your Great Friends Games account. Files you add from a device stay on it.",
-        )),
-    };
-    if !state.can_sign_out() {
-        return column;
-    }
-    let s = state.clone();
-    column.add(Box::new(text_button(fonts, "Sign out", false, move || {
-        s.sign_out()
-    })))
-}
+mod account;
+pub use account::keeping;
 
 /// What you are in the middle of, your queue, and what is new from shows you chose.
 pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
@@ -511,6 +474,14 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
             "Remove, and delete these files",
             "Tap again: deletes the files here",
         )
+    } else if show
+        .read_aloud()
+        .is_some_and(|id| id.starts_with("private-"))
+    {
+        (
+            "Remove from my account",
+            "Tap again to remove on all devices",
+        )
     } else if listed {
         (
             "Remove from my library",
@@ -591,17 +562,10 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         .with_margin(BELOW)
         .add_flex(Box::new(field), 1.0)
         .add(Box::new(go));
-    let s = state.clone();
-    let files = text_button(
-        fonts,
-        &format!("{}   Add audio files from this device", fa::FOLDER),
-        false,
-        move || s.pick_files(),
-    );
     let mut column = FlexColumn::new()
         .add(header(ui, "Add", width))
-        .add(Box::new(row))
-        .add(Box::new(files));
+        .add(Box::new(row));
+    column = account::imports(ui, column);
     column = notice(ui, column);
     if state.keeping() == Keeping::Account && state.search() == Search::default() {
         // Said before the first one is added: a private feed's address is a password.

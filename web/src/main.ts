@@ -1,3 +1,4 @@
+import { uploadBooks } from "./upload";
 import { reader } from "./reader";
 
 // Loads the wasm app, which owns everything once it runs, and says so if it can't.
@@ -17,7 +18,7 @@ async function boot(): Promise<void> {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#faf9f5");
   }
   // For page.js, which is not part of this bundle.
-  Object.assign(window, { dogearReader: reader });
+  Object.assign(window, { dogearReader: reader, uploadBooks });
   // pkg/ files keep their names between builds, so the build id keeps a stale copy out.
   const at = (file: string) => new URL(`pkg/${file}?v=${__BUILD_ID__}`, document.baseURI).href;
   const app = (await import(/* @vite-ignore */ at("dogear_web.js"))) as WasmModule;

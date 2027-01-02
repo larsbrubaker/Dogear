@@ -84,6 +84,11 @@ place in each, your queue and your playlists are kept in your account too, the s
 
 ### Private books
 
+On the website, sign in and choose **Add → Upload EPUB books**. Select one or
+more unencrypted EPUBs with JPEG covers, review the list and confirm the upload.
+Choose **View library** to read them. The website accepts up to 1.85 MB of
+prepared data per book.
+
 The Mac command-line importer converts compatible, unencrypted EPUB 2 novels to
 reader text, chapter headings and a JPEG cover. Sign in through Library first.
 Prepare files in a private working directory outside the source tree. From there,

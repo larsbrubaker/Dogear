@@ -481,3 +481,7 @@ export function dg_save_way(way) {
 export function dg_forget(key) {
   try { localStorage.removeItem(key); } catch {}
 }
+
+export function dg_upload_books(account) {
+  window.uploadBooks(account, () => app.uploaded_books());
+}

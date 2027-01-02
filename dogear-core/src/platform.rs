@@ -99,6 +99,10 @@ pub trait Platform {
 
     /// Ask for sound files, answering `AppState::files_picked`.
     fn pick_files(&self);
+    fn can_upload_books(&self) -> bool {
+        false
+    }
+    fn upload_books(&self, _account: &str) {}
     fn delete_file(&self, key: &str);
     /// Delete the chapters of `book` that were read aloud and kept here.
     fn forget_reading(&self, book: &str);

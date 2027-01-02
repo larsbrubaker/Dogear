@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <style>
-      /* Everything visible is painted by agg-gui into the canvas. */
+      /* The reader uses the canvas. EPUB selection uses a browser dialog. */
       :root { color-scheme: light dark; }
       html, body {
         margin: 0;
@@ -22,7 +22,7 @@
         overflow: hidden;
         height: 100dvh;
         overscroll-behavior: none;
-        touch-action: none;
+        touch-action: auto;
         -webkit-user-select: none;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
@@ -38,10 +38,44 @@
         outline: none;
       }
       #failed { color: light-dark(#22201d, #f5f5f6); font: 17px/1.5 system-ui, sans-serif; padding: 24px; }
+      #epub {
+        --ink: light-dark(#211f1c,#faf9f5); --muted: light-dark(#605c56,#b5b6bf);
+        --card:light-dark(#efede7,#23252a); --accent:light-dark(#864e00,#f8bd47);
+        font: 16px/1.4 system-ui, sans-serif; border:none; border-radius:24px;
+        background:light-dark(#faf9f5,#121315); color:var(--ink);
+        width:min(480px, calc(100vw - 64px)); padding:20px;
+        max-height:85dvh; box-sizing:content-box; touch-action:pan-y;
+      }
+      #epub[open]{display:flex;flex-direction:column;gap:12px}
+      #epub::backdrop{background:#0008}
+      #epub h2,#epub p,#epub ul{padding:0;margin:0}
+      #epub p,#epub small{color:var(--muted);font-size:14px}
+      #epub ul{overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+      #epub ul:empty{display:none}
+      #epub li,#epub footer{display:flex;align-items:center;gap:12px}
+      #epub li{padding:9px 0;border-bottom:1px solid var(--card)}
+      #epub li div{flex:1;overflow-wrap:anywhere}
+      #epub small{display:block;margin-top:3px}
+      #epub .error small{color:light-dark(#ac3322,#ff9084)}
+      #epub canvas{width:42px;height:62px;object-fit:contain;border-radius:4px}
+      #epub button{color:var(--ink);background:var(--card);border:0;border-radius:24px;min-height:46px;font:600 15px system-ui;cursor:pointer;padding:0 16px}
+      #epub button:disabled{opacity:.65;cursor:wait}
+      #epub li button{font-size:22px;background:transparent;color:var(--muted)}
+      #epub .choose{color:var(--accent);border:1px dashed currentColor;border-radius:14px;min-height:56px}
+      #epub .send{flex:1;background:#e9af38;color:#201606}
+      #epub footer{justify-content:flex-end}
     </style>
   </head>
   <body>
     <canvas id="dogear-canvas" tabindex="0"></canvas>
+    <dialog id="epub" aria-labelledby="epub-heading">
+      <h2 id="epub-heading">Upload EPUB books</h2>
+      <p aria-live="polite"></p>
+      <input type="file" accept=".epub,application/epub+zip" multiple hidden>
+      <ul aria-label="Selected books" aria-live="polite"></ul>
+      <button class="choose">Choose EPUB files</button>
+      <footer><button class="cancel">Cancel</button><button class="send"></button></footer>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
