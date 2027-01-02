@@ -63,6 +63,8 @@ extern "C" {
 
     fn dg_watch_site();
     fn dg_send_sync(request: &str) -> bool;
+    fn dg_show_catalog_link() -> bool;
+    fn dg_open_catalog();
     fn dg_sign_in();
     fn dg_can_sign_out() -> bool;
     fn dg_sign_out();
@@ -210,6 +212,12 @@ impl Platform for WebPlatform {
     }
     fn send_sync(&self, request: &str) -> bool {
         dg_send_sync(request)
+    }
+    fn show_catalog_link(&self) -> bool {
+        dg_show_catalog_link()
+    }
+    fn open_catalog(&self) {
+        dg_open_catalog();
     }
     fn open_sign_in(&self) {
         dg_sign_in();

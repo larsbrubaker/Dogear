@@ -439,6 +439,14 @@ export function dg_send_sync(request) {
   return siteThere;
 }
 
+export function dg_show_catalog_link() {
+  return location.hostname === 'dogear.stream';
+}
+
+export function dg_open_catalog() {
+  location.assign('https://greatfriendsgames.com/');
+}
+
 export function dg_sign_in() {
   window.dispatchEvent(new CustomEvent('gfg:signin'));
 }

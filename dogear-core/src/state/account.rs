@@ -88,6 +88,13 @@ impl AppState {
         }
     }
 
+    pub fn show_catalog_link(&self) -> bool {
+        self.0.platform.show_catalog_link()
+    }
+    pub fn open_catalog(&self) {
+        self.0.platform.open_catalog();
+    }
+
     pub fn sign_in(&self) {
         self.0.platform.open_sign_in();
     }

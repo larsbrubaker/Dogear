@@ -570,3 +570,20 @@ fn mini_player_book_label_stays_put_as_chapter_percent_changes() {
         );
     }
 }
+
+#[test]
+fn standalone_site_links_to_the_catalog_from_each_main_tab() {
+    for size in [SMALL, PHONE, DESKTOP] {
+        let mut h = Harness::new(size, sample());
+        let x = size.width / 2.0 + (size.width / 2.0).min(360.0) - 60.0;
+        h.tap(x, 40.);
+        assert!(!h.platform.calls.take().iter().any(|c| c == "open catalog"));
+        h.platform.own_address.set(true);
+        for screen in [Screen::Library, Screen::Add, Screen::Home] {
+            h.state.open_tab(screen);
+            h.check("catalog");
+            h.tap(x, 40.);
+            assert!(h.platform.calls.take().iter().any(|c| c == "open catalog"));
+        }
+    }
+}

@@ -65,6 +65,11 @@ pub trait Platform {
     /// site is known to be there to answer.
     fn send_sync(&self, request: &str) -> bool;
     fn open_sign_in(&self);
+    /// Only the standalone website needs its own link back to the catalog.
+    fn show_catalog_link(&self) -> bool {
+        false
+    }
+    fn open_catalog(&self) {}
     /// Whether the app is where you sign out of it: not on a site, whose own pages have that.
     fn can_sign_out(&self) -> bool;
     /// Ends the sign-in and starts the page again.
@@ -171,6 +176,12 @@ impl Platform for RecordingPlatform {
     }
     fn open_sign_in(&self) {
         self.note("sign in");
+    }
+    fn show_catalog_link(&self) -> bool {
+        self.own_address.get()
+    }
+    fn open_catalog(&self) {
+        self.note("open catalog");
     }
     fn can_sign_out(&self) -> bool {
         self.own_address.get()

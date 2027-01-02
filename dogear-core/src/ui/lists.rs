@@ -87,10 +87,49 @@ fn sign(ui: &Ui, text: &str) -> Painted {
         let x = SIDE + 14.0;
         let name = Style::new(&font, 15.0, theme::accent());
         draw_text(ctx, name, APP_TITLE, x, size.height * 0.82, Align::Left);
-        let style = Style::new(&font, 27.0, theme::text());
+        let title_size = if size.width < 206.0 { 23.0 } else { 27.0 };
+        let style = Style::new(&font, title_size, theme::text());
         let text = cut(ctx, style, &text, size.width - x);
         draw_text(ctx, style, &text, x, size.height * 0.35, Align::Left);
     })
+}
+
+fn header(ui: &Ui, title: &str, width: f64) -> Box<dyn Widget> {
+    let title = sign(ui, title);
+    if !ui.state.show_catalog_link() {
+        return Box::new(title.with_margin(BELOW));
+    }
+    let compact = width < 410.0;
+    let font = Arc::clone(&ui.fonts.bold);
+    let button = Painted::new(44.0, move |ctx, size| {
+        let x = size.width / 2.0;
+        let y = size.height / 2.0;
+        fill_round(
+            ctx,
+            Rect::new(0.0, 0.0, size.width, size.height),
+            14.0,
+            theme::card(),
+        );
+        let style = Style::new(&font, if compact { 12.0 } else { 14.0 }, theme::accent());
+        if compact {
+            draw_text(ctx, style, "Great Friends", x, y + 8.0, Align::Center);
+            draw_text(ctx, style, "Games ›", x, y - 8.0, Align::Center);
+        } else {
+            draw_text(ctx, style, "Great Friends Games ›", x, y, Align::Center);
+        }
+    })
+    .with_width(if compact { 96.0 } else { 174.0 });
+    let state = ui.state.clone();
+    let link = tappable(button, 14.0, "Open Great Friends Games", move || {
+        state.open_catalog()
+    });
+    Box::new(
+        FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_margin(BELOW)
+            .add_flex(Box::new(title), 1.)
+            .add(Box::new(link)),
+    )
 }
 
 /// The logo and the name, small, for the top of every other page.
@@ -150,8 +189,7 @@ pub fn keeping(ui: &Ui, column: FlexColumn) -> FlexColumn {
 /// What you are in the middle of, your queue, and what is new from shows you chose.
 pub fn home(ui: &Ui, width: f64) -> Box<dyn Widget> {
     let (state, fonts) = (&ui.state, &ui.fonts);
-    let top = sign(ui, "Continue");
-    let mut column = notice(ui, FlexColumn::new().add(Box::new(top.with_margin(BELOW))));
+    let mut column = notice(ui, FlexColumn::new().add(header(ui, "Continue", width)));
 
     let (started, queue, new) = {
         let library = state.library();
@@ -214,7 +252,7 @@ fn show_card(
 
 /// Everything you follow, by name.
 pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
-    let mut column = FlexColumn::new().add(Box::new(sign(ui, "Library").with_margin(BELOW)));
+    let mut column = FlexColumn::new().add(header(ui, "Library", width));
     let library = ui.state.library();
     if library.shows.is_empty() {
         column = column.add(dog(ui, 210.0)).add(note(
@@ -561,7 +599,7 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         move || s.pick_files(),
     );
     let mut column = FlexColumn::new()
-        .add(Box::new(sign(ui, "Add").with_margin(BELOW)))
+        .add(header(ui, "Add", width))
         .add(Box::new(row))
         .add(Box::new(files));
     column = notice(ui, column);
