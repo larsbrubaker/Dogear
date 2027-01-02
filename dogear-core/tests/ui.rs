@@ -556,13 +556,15 @@ fn mini_player_book_label_stays_put_as_chapter_percent_changes() {
         h.check(&format!("mini-{percent}"));
         let pixels = h.frame();
         let row: Vec<_> = pixels
-            .chunks_exact(320 * 4)
+            .as_chunks::<{ 320 * 4 }>()
+            .0
+            .iter()
             .skip(568 - 94)
             .take(18)
             .flat_map(|line| line[150 * 4..249 * 4].iter().copied())
             .collect();
         assert!(
-            row.chunks_exact(4).any(|px| px != &row[..4]),
+            row.as_chunks::<4>().0.iter().any(|px| px[..] != row[..4]),
             "missing book label"
         );
         assert!(
