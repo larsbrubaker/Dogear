@@ -312,6 +312,13 @@ pub fn main() -> Result<(), JsValue> {
         .with_app_name(APP_TITLE)
         .with_device_label("dogear-web")
         .with_redraw_policy(RedrawPolicy::Reactive);
+    agg_gui_whistle::install(agg_gui_whistle::Config {
+        model_urls: vec![
+            agg_gui_whistle::WHISTLE_PAGES_MODEL_URL.into(),
+            agg_gui_whistle::HUGGING_FACE_MODEL_URL.into(),
+        ],
+        ..Default::default()
+    });
     start(config, |init| {
         let fonts = install_theme_and_fonts(init.device_scale()).map_err(WebShellError::app)?;
         let state = AppState::new(Rc::new(WebPlatform {

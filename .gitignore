@@ -10,3 +10,4 @@ web/public/books/*
 .vscode/
 .claude/settings.local.json
 /dogear-native/target
+web/public/whistle

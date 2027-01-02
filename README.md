@@ -57,6 +57,11 @@ duration and a red ribbon marks your place. Drag to preview, release to jump, or
 well above or below the strip to cancel. The curved arrow at the top returns to your
 previous spot during this session.
 
+**Library** searches titles, authors and playlist names locally. Filter by type and tap a
+section heading to fold it. Searching reveals matches even in folded sections. The microphone
+on the on-screen keyboard transcribes on this device. The first tap asks for microphone access
+and downloads the Whistle model, which is cached for reuse.
+
 **Library → Appearance** follows the system by default. Choose **Light** or **Dark** to
 override it on this device.
 
@@ -113,7 +118,7 @@ account with the rest of your library.
 ## Build it
 
 Dog Ear needs [agg-gui](https://github.com/larsbrubaker/agg-gui),
-[agg-rust](https://github.com/larsbrubaker/agg-rust) and
+[agg-rust](https://github.com/larsbrubaker/agg-rust), [whistle-rust](https://github.com/larsbrubaker/whistle-rust) and
 [tess2-rust](https://github.com/larsbrubaker/tess2-rust) checked out beside it, as
 [rust-apps](https://github.com/larsbrubaker/rust-apps) does.
 

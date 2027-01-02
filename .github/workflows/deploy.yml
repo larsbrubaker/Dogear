@@ -27,6 +27,7 @@ jobs:
           git clone --depth 1 https://github.com/larsbrubaker/agg-gui.git ../agg-gui
           git clone --depth 1 https://github.com/larsbrubaker/agg-rust.git ../agg-rust
           git clone --depth 1 https://github.com/larsbrubaker/tess2-rust.git ../tess2-rust
+          git clone --depth 1 https://github.com/larsbrubaker/whistle-rust.git ../whistle-rust
 
       - uses: dtolnay/rust-toolchain@stable
         with:

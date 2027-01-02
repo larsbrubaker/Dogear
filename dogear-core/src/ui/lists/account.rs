@@ -58,7 +58,9 @@ pub(super) fn imports(ui: &Ui, mut column: FlexColumn) -> FlexColumn {
         } else {
             "Sign in to upload EPUBs"
         };
-        column = column.add(button(fa::BOOKS, label, crate::AppState::upload_books));
+        column = column
+            .add(button(fa::BOOKS, label, crate::AppState::upload_books))
+            .add(Box::new(super::Painted::new(8., |_, _| {})));
     }
     column = column.add(button(
         fa::FOLDER,

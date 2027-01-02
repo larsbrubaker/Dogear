@@ -785,3 +785,6 @@ fn external_transcript_matches_the_episode_and_never_autoplays() {
 
 #[path = "ui/gestures.rs"]
 mod gestures;
+
+#[path = "ui/library.rs"]
+mod library;

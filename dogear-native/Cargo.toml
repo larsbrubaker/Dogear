@@ -1,6 +1,6 @@
 [package]
 name = "dogear"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2021"
 license = "MIT"
 description = "Dog Ear desktop reader and audio player for macOS"
@@ -10,6 +10,7 @@ description = "Dog Ear desktop reader and audio player for macOS"
 [dependencies]
 dogear-core = { path = "../dogear-core", features = ["native-mac"] }
 agg-gui-shell = { path = "../../agg-gui/agg-gui-shell" }
+agg-gui-whistle = { path = "../../agg-gui/agg-gui-whistle", features = ["native-mic", "native-download"] }
 agg-gui = { path = "../../agg-gui/agg-gui" }
 image = { version = "0.25", default-features = false, features = ["png","jpeg","webp","gif"] }
 dirs = "6"

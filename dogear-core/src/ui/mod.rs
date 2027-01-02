@@ -10,6 +10,7 @@ mod book_edge;
 mod details;
 pub mod kit;
 pub mod lists;
+mod page_slide;
 pub mod playing;
 pub mod playlists;
 mod reader;
@@ -35,6 +36,7 @@ pub struct Ui {
     pub state: AppState,
     reading: Rc<reading_layout::Reading>,
     pub fonts: Fonts,
+    library_view: Rc<lists::LibraryView>,
     scrolls: Rc<RefCell<HashMap<String, Rc<Cell<f64>>>>>,
     /// The words in Add's box.
     pub words: Rc<RefCell<String>>,
@@ -112,6 +114,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
         state: state.clone(),
         fonts: fonts.clone(),
         reading: Rc::default(),
+        library_view: Rc::default(),
         scrolls: Rc::default(),
         words: Rc::default(),
         books: Rc::default(),

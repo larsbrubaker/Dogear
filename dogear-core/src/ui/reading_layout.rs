@@ -12,6 +12,7 @@ use std::{
 
 #[derive(Default)]
 pub(super) struct Reading {
+    pub slide: super::page_slide::Slide,
     pub expanded: Cell<bool>,
     start: Cell<i64>,
     from: Cell<f64>,
@@ -24,6 +25,7 @@ impl Reading {
     pub fn prepare(&self, state: &AppState, size: Size) {
         let key = state.current().map(|at| (at, size, state.text_size()));
         if *self.layout_key.borrow() != key {
+            self.slide.drag(0.);
             self.anchor.set(0);
             self.first.set(0);
             self.layout_key.replace(key);
@@ -31,6 +33,7 @@ impl Reading {
     }
 
     pub fn reset(&self) {
+        self.slide.drag(0.);
         self.expanded.set(false);
         self.from.set(0.);
         self.anchor.set(0);
@@ -103,6 +106,7 @@ fn ease(t: f64) -> f64 {
 impl Widget for Page {
     crate::widget_common!("ReadingPage");
     fn layout(&mut self, available: Size) -> Size {
+        self.reading.slide.tick(&self.state);
         let t = self.reading.progress(self.state.now_ms());
         if t != f64::from(self.reading.expanded.get()) {
             request_layout();

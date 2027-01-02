@@ -307,9 +307,7 @@ pub struct Painted {
     width: Option<f64>,
     height: f64,
     draw: Paint,
-    swipe: Option<Box<dyn Fn(bool)>>,
-    center: Option<Box<dyn Fn()>>,
-    pressed: Option<(f64, f64)>,
+    gesture: Option<super::page_slide::Gesture>,
 }
 
 impl Painted {
@@ -321,18 +319,11 @@ impl Painted {
             width: None,
             height,
             draw: Box::new(draw),
-            swipe: None,
-            center: None,
-            pressed: None,
+            gesture: None,
         }
     }
-    pub fn with_swipe(
-        mut self,
-        center: impl Fn() + 'static,
-        turn: impl Fn(bool) + 'static,
-    ) -> Self {
-        self.center = Some(Box::new(center));
-        self.swipe = Some(Box::new(turn));
+    pub(super) fn with_swipe(mut self, gesture: super::page_slide::Gesture) -> Self {
+        self.gesture = Some(gesture);
         self
     }
     pub fn with_width(mut self, width: f64) -> Self {
@@ -355,50 +346,9 @@ impl Widget for Painted {
         (self.draw)(ctx, Size::new(self.bounds.width, self.bounds.height));
     }
     fn on_event(&mut self, event: &Event) -> EventResult {
-        let Some(turn) = &self.swipe else {
-            return EventResult::Ignored;
-        };
-        match event {
-            // AGG offers a finger drag as a middle-button pan. Claim it here
-            // because the fallback left drag ends in capture loss on lift.
-            Event::MouseDown { button, pos, .. }
-                if *button == MouseButton::Left
-                    || (*button == MouseButton::Middle
-                        && agg_gui::touch_pan_travel().is_some()) =>
-            {
-                self.pressed = Some((pos.x, pos.y))
-            }
-            Event::MouseUp {
-                button: button @ (MouseButton::Left | MouseButton::Middle),
-                pos,
-                ..
-            } => {
-                if let Some((x, y)) = self.pressed.take() {
-                    let dx = pos.x - x;
-                    if dx.abs() > 44. && dx.abs() > (pos.y - y).abs() * 1.5 {
-                        turn(dx < 0.);
-                    } else if *button == MouseButton::Left && dx.hypot(pos.y - y) <= 10. {
-                        // Require both ends of a tap in
-                        // the same zone so a short drag never counts as a turn.
-                        let edge = self.bounds.width / 4.;
-                        if x < edge && pos.x < edge {
-                            turn(false)
-                        } else if x > 3. * edge && pos.x > 3. * edge {
-                            turn(true)
-                        } else if (edge..=3. * edge).contains(&x)
-                            && (edge..=3. * edge).contains(&pos.x)
-                        {
-                            if let Some(center) = &self.center {
-                                center();
-                            }
-                        }
-                    }
-                }
-            }
-            Event::MouseCaptureLost => self.pressed = None,
-            _ => return EventResult::Ignored,
-        }
-        EventResult::Consumed
+        self.gesture
+            .as_mut()
+            .map_or(EventResult::Ignored, |g| g.handle(event, self.bounds.width))
     }
 }
 

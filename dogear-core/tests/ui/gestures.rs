@@ -35,14 +35,15 @@ fn reading_page_slides_and_turns_by_touch() {
         touch(&mut h, size.width - 3., 265., 0., 0.);
         let pos = h.state.position();
         assert!(pos > 0.);
+        h.platform.now.set(NOW + 250);
         let before = h.frame();
         h.check("before");
         touch(&mut h, mid, 265., 0., 0.);
-        h.platform.now.set(NOW + 110);
+        h.platform.now.set(NOW + 360);
         let moving = h.frame();
         assert!(moving != before);
         h.check("sliding");
-        h.platform.now.set(NOW + 350);
+        h.platform.now.set(NOW + 600);
         let after = h.frame();
         assert!(after != moving && after != before);
         h.check("expanded");
@@ -57,18 +58,18 @@ fn reading_page_slides_and_turns_by_touch() {
         touch(&mut h, 3., 20., 0., 0.);
         assert_eq!(pos, h.state.position());
         touch(&mut h, mid, 265., 0., 0.);
-        h.platform.now.set(NOW + 590);
+        h.platform.now.set(NOW + 840);
 
         assert!(h.frame() == moving);
-        h.platform.now.set(NOW + 700);
+        h.platform.now.set(NOW + 950);
         assert!(h.frame() == before);
         touch(&mut h, mid, 265., 65., 75.);
         assert_eq!(pos, h.state.position());
         touch(&mut h, mid, 265., 0., 0.);
-        h.platform.now.set(NOW + 810);
+        h.platform.now.set(NOW + 1060);
         assert!(h.frame() == moving);
         touch(&mut h, mid, 265., 0., 0.);
-        h.platform.now.set(NOW + 940);
+        h.platform.now.set(NOW + 1190);
         assert!(h.frame() == before);
         assert_eq!(pos, h.state.position());
     }
@@ -90,4 +91,66 @@ pub(super) fn check_highlight(h: &mut Harness) {
     h.platform.now.set(NOW + 500);
     assert!(highlighted(h.frame()) > top);
     h.state.narrated_time(400., 2900., Some(1.25));
+}
+
+#[test]
+fn swipe_tracks_the_finger_and_releases_without_a_jump() {
+    let mut lib = sample();
+    lib.show_mut("holmes").unwrap().source = Source::Shelf {
+        list: dogear_core::shelf::BOOKS.into(),
+        id: "holmes".into(),
+    };
+    let mut h = Harness::new(PHONE, lib);
+    h.state.read_book(&EpisodeRef::new("holmes", "e1"));
+    h.frame();
+    h.state.chapter_text(
+        1,
+        vec![(1..150)
+            .map(|i| format!("Line {i} of the story.\n"))
+            .collect()],
+    );
+    h.state.turn_page(0.);
+    let before = h.frame();
+    let (dev, id) = (TouchDeviceId(1), TouchId(1));
+    h.app.on_touch_start(dev, id, 300., 360., None);
+    h.app.on_touch_move(dev, id, 270., 360., None);
+    assert!(before != h.frame());
+    h.app.on_touch_end(dev, id);
+    h.platform.now.set(NOW + 300);
+    assert!(before == h.frame());
+    h.app.on_touch_start(dev, id, 300., 360., None);
+    h.app.on_touch_move(dev, id, 120., 360., None);
+    h.check("mid-swipe");
+    let mid = h.frame();
+    assert_eq!(h.state.position(), 0.);
+    h.app.on_touch_end(dev, id);
+    let release = h.frame();
+    assert!(h.state.position() > 0.);
+    h.platform.now.set(NOW + 390);
+    let settling = h.frame();
+    h.platform.now.set(NOW + 600);
+    let after = h.frame();
+    assert!(mid != before && mid != after && settling != release && settling != after);
+}
+
+#[test]
+fn slide_out_before_loading_the_next_chapter() {
+    let mut lib = sample();
+    lib.show_mut("holmes").unwrap().source = Source::Shelf {
+        list: dogear_core::shelf::BOOKS.into(),
+        id: "holmes".into(),
+    };
+    let mut h = Harness::new(PHONE, lib);
+    let start = EpisodeRef::new("holmes", "e0");
+    h.state.read_book(&start);
+    h.frame();
+    h.state.chapter_text(1, vec!["Last page".into()]);
+    h.frame();
+    touch(&mut h, 190., 320., -100., 0.);
+    h.platform.now.set(NOW + 100);
+    h.frame();
+    assert_eq!(h.state.current(), Some(start));
+    h.platform.now.set(NOW + 300);
+    h.frame();
+    assert_eq!(h.state.current(), Some(EpisodeRef::new("holmes", "e1")));
 }

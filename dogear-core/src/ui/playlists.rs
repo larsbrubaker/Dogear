@@ -12,7 +12,7 @@ use super::rows::{heading, note, song_card, Card, GAP};
 use super::Ui;
 use crate::dates::length;
 use crate::fonts::fa;
-use crate::model::{EpisodeRef, Kind};
+use crate::model::EpisodeRef;
 use crate::state::Screen;
 use crate::theme;
 
@@ -66,18 +66,16 @@ fn new_button(ui: &Ui, first: Option<EpisodeRef>) -> Box<dyn Widget> {
     }))
 }
 
-/// The library's playlists, once there is music to put in one.
-pub fn part(ui: &Ui, mut column: FlexColumn) -> FlexColumn {
-    let has_music = {
-        let library = ui.state.library();
-        let music = library.shows.iter().any(|s| s.kind == Kind::Album);
-        music || !library.playlists.is_empty()
-    };
-    if !has_music && ui.state.game_music().is_empty() {
-        return column;
-    }
-    column = column.add(heading(&ui.fonts, "Playlists"));
+pub fn part(ui: &Ui, mut column: FlexColumn, query: &str) -> FlexColumn {
     for id in ids(ui) {
+        if !ui
+            .state
+            .library()
+            .playlist(&id)
+            .is_some_and(|p| p.name.to_lowercase().contains(query))
+        {
+            continue;
+        }
         let (state, to) = (ui.state.clone(), id.clone());
         let open = move || state.open_playlist(&to);
         column = column.add(card(ui, &id, fa::CHEVRON_RIGHT, open));

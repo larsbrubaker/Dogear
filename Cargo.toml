@@ -4,7 +4,7 @@
 # - dogear-web  (cdylib) the browser shell: audio, fetching, saved files, localStorage.
 [workspace]
 resolver = "2"
-members = ["dogear-core", "dogear-web"]
+members = ["dogear-core", "dogear-web", "dogear-dictation"]
 default-members = ["dogear-core"]
 
 [workspace.package]

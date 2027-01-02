@@ -411,6 +411,7 @@ impl ShellHost for Host {
 }
 
 fn main() -> Result<(), ShellError> {
+    agg_gui_whistle::install(agg_gui_whistle::Config::default());
     if std::env::args_os()
         .nth(1)
         .is_some_and(|arg| arg == "--import-books")

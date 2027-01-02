@@ -200,51 +200,106 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
         let depth = step * (short + fraction * (tall - short));
         ctx.save();
         ctx.clip_rect(0., top - depth, size.width, depth);
-        for (n, line) in lines
-            .iter()
-            .skip(first)
-            .take((depth / step).ceil() as usize)
-            .enumerate()
-        {
-            let y = top - step * (n as f64 + 0.5);
-            let active = (along || peek.is_some()) && first + n == current;
-            if !active && first + n == current && cursor > 0. {
-                fill_round(
-                    ctx,
-                    Rect::new(side, y - step * 0.37, 3., step * 0.74),
-                    1.5,
-                    theme::accent(),
-                );
-            }
-            if active {
-                fill_round(
-                    ctx,
-                    Rect::new(3., y - step / 2., size.width - 6., step),
-                    4.,
-                    theme::accent().with_alpha(0.17),
-                );
-            }
-            let ink = if active {
-                theme::accent()
-            } else {
-                theme::text()
-            };
-            let indent = if n > 0 && lines[first + n - 1].paragraph {
-                8.
-            } else {
-                0.
-            };
+        let dx = if silent && peek.is_none() {
+            reading.slide.offset(state.now_ms())
+        } else {
+            0.
+        };
+        let neighbor = if dx < 0. {
+            end
+        } else {
+            first.saturating_sub(count)
+        };
+        if (dx < 0. && end >= lines.len()) || (dx > 0. && first == 0) {
+            let label = state
+                .current()
+                .and_then(|at| {
+                    let library = state.library();
+                    let show = library.show(&at.show)?;
+                    let i = show.episodes.iter().position(|e| e.id == at.episode)?;
+                    show.episodes
+                        .get(if dx < 0. { i + 1 } else { i.checked_sub(1)? })
+                        .map(|ep| ep.title.clone())
+                })
+                .unwrap_or_else(|| {
+                    if dx < 0. {
+                        "End of book".into()
+                    } else {
+                        "Beginning of book".into()
+                    }
+                });
+            let label = super::kit::cut(ctx, style, &label, width);
             draw_text(
                 ctx,
-                Style::new(&font, pt, ink),
-                &line.words,
-                side + 8. + indent,
-                y,
-                Align::Left,
+                style,
+                &label,
+                dx - dx.signum() * size.width + size.width / 2.,
+                top - depth / 2.,
+                Align::Center,
             );
+        }
+        for (start, x, limit) in [
+            (first, dx, usize::MAX),
+            (
+                neighbor,
+                dx - dx.signum() * size.width,
+                if dx > 0. { first - neighbor } else { count },
+            ),
+        ] {
+            if x.abs() >= size.width || limit == 0 {
+                continue;
+            }
+            ctx.save();
+            ctx.translate(x, 0.);
+            for (n, line) in lines
+                .iter()
+                .skip(start)
+                .take(limit)
+                .take((depth / step).ceil() as usize)
+                .enumerate()
+            {
+                let y = top - step * (n as f64 + 0.5);
+                let active = (along || peek.is_some()) && start + n == current;
+                if !active && start + n == current && cursor > 0. {
+                    fill_round(
+                        ctx,
+                        Rect::new(side, y - step * 0.37, 3., step * 0.74),
+                        1.5,
+                        theme::accent(),
+                    );
+                }
+                if active {
+                    fill_round(
+                        ctx,
+                        Rect::new(3., y - step / 2., size.width - 6., step),
+                        4.,
+                        theme::accent().with_alpha(0.17),
+                    );
+                }
+                let ink = if active {
+                    theme::accent()
+                } else {
+                    theme::text()
+                };
+                let indent = if n > 0 && lines[start + n - 1].paragraph {
+                    8.
+                } else {
+                    0.
+                };
+                draw_text(
+                    ctx,
+                    Style::new(&font, pt, ink),
+                    &line.words,
+                    side + 8. + indent,
+                    y,
+                    Align::Left,
+                );
+            }
+            ctx.restore();
         }
         ctx.restore();
     });
+    let gestures = turns.clone();
     let state_for_turn = ui.state.clone();
     let turn = Rc::new(move |forward: bool| {
         if state_for_turn.passages().is_none_or(|v| v.is_empty()) {
@@ -265,13 +320,12 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
     } else if along {
         Box::new(body)
     } else {
-        let swipe = turn.clone();
-        let reading = ui.reading.clone();
-        let clock = ui.state.clone();
-        Box::new(body.with_swipe(
-            move || reading.toggle(clock.now_ms()),
-            move |forward| swipe(forward),
-        ))
+        Box::new(body.with_swipe(super::page_slide::Gesture {
+            reading: ui.reading.clone(),
+            state: ui.state.clone(),
+            turns: gestures,
+            pressed: None,
+        }))
     };
     let state = &ui.state;
     let fonts = &ui.fonts;

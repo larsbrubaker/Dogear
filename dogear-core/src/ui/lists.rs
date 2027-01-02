@@ -213,59 +213,9 @@ fn show_card(
     Box::new(tappable(card.draw(ui), 16.0, &show.title, on_click).with_h_anchor(HAnchor::STRETCH))
 }
 
-/// Everything you follow, by name.
-pub fn library(ui: &Ui, width: f64) -> Box<dyn Widget> {
-    let mut column = FlexColumn::new().add(header(ui, "Library", width));
-    let library = ui.state.library();
-    if library.shows.is_empty() {
-        column = column.add(dog(ui, 210.0)).add(note(
-            &ui.fonts,
-            "The shows and books you add are kept here.",
-        ));
-    }
-    for (kind, name) in [
-        (Kind::Podcast, "Podcasts"),
-        (Kind::Book, "Books and audio"),
-        (Kind::Album, "Music"),
-    ] {
-        let mut shows: Vec<&Show> = library.shows.iter().filter(|s| s.kind == kind).collect();
-        if shows.is_empty() {
-            continue;
-        }
-        shows.sort_by_key(|s| s.title.to_lowercase());
-        column = column.add(heading(&ui.fonts, name));
-        for show in shows {
-            let (state, id) = (ui.state.clone(), show.id.clone());
-            let open = move || state.open(Screen::Show(id.clone()));
-            column = column.add(show_card(
-                ui,
-                show,
-                show.author.clone(),
-                fa::CHEVRON_RIGHT,
-                open,
-            ));
-        }
-    }
-    drop(library);
-    column = playlists::part(ui, column);
-    use agg_gui::ThemePreference::{Dark, Light, System};
-    let mut choices = FlexRow::new().with_h_anchor(HAnchor::STRETCH).with_gap(6.);
-    for (name, pref) in [("System", System), ("Light", Light), ("Dark", Dark)] {
-        let state = ui.state.clone();
-        let selected = state.theme_preference() == pref;
-        choices = choices.add_flex(
-            Box::new(text_button(&ui.fonts, name, selected, move || {
-                state.set_theme(pref)
-            })),
-            1.,
-        );
-    }
-    column = column
-        .add(heading(&ui.fonts, "Appearance"))
-        .add(Box::new(choices));
-    column = column.add(Box::new(Painted::new(22.0, |_, _| {})));
-    ui.page("library", width, keeping(ui, column))
-}
+mod library;
+pub use library::library;
+pub(super) use library::LibraryView;
 
 /// The top of a page reached from another: the way back, and whose app this is.
 pub fn back(ui: &Ui) -> Box<dyn Widget> {
@@ -498,27 +448,36 @@ pub fn show(ui: &Ui, id: &str, width: f64) -> Box<dyn Widget> {
     ui.page(&format!("show {id}"), width, column)
 }
 
-/// Search, paste an address, or bring your own files.
-pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
-    let (state, fonts) = (&ui.state, &ui.fonts);
-    let s = state.clone();
-    let has_words = Rc::new(Cell::new(!ui.words.borrow().is_empty()));
+fn search_field(
+    ui: &Ui,
+    words: &Rc<std::cell::RefCell<String>>,
+    focus: u64,
+    placeholder: &str,
+    changed: impl Fn() + Clone + 'static,
+    enter: impl Fn(&str) + 'static,
+) -> SizedBox {
+    let cleared = changed.clone();
+    let fonts = &ui.fonts;
+    let has_words = Rc::new(Cell::new(!words.borrow().is_empty()));
     let typed = Rc::clone(&has_words);
     let field = TextField::new(Arc::clone(&fonts.ui))
         .with_font_size(16.0)
         .with_padding(14.0)
-        .with_placeholder("Podcast, book or address")
-        .with_text_cell(Rc::clone(&ui.words))
+        .with_placeholder(placeholder)
+        .with_text_cell(Rc::clone(words))
         .with_h_anchor(HAnchor::STRETCH)
         .with_v_anchor(VAnchor::CENTER)
         .with_min_size(Size::new(0.0, 48.0))
         // Room for the cross at its end.
         .with_text_insets(Insets::from_sides(14.0, 46.0, 14.0, 14.0))
-        .with_focus_id(WORDS_FOCUS)
-        .on_change(move |text| typed.set(!text.is_empty()))
-        .on_enter(move |text| s.find(text))
-        .with_access_name("Search or address");
-    let (words, shown) = (Rc::clone(&ui.words), Rc::clone(&has_words));
+        .with_focus_id(focus)
+        .on_change(move |text| {
+            typed.set(!text.is_empty());
+            changed();
+        })
+        .on_enter(enter)
+        .with_access_name(placeholder);
+    let (words, shown) = (Rc::clone(words), Rc::clone(&has_words));
     let clear = icon_button(
         fonts,
         44.0,
@@ -528,15 +487,16 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
         move || {
             words.borrow_mut().clear();
             shown.set(false);
+            cleared();
             // Keeps a phone's keyboard up for the next words.
-            request_focus(WORDS_FOCUS);
+            request_focus(focus);
         },
     );
     let clear = Conditional::new(has_words, Box::new(clear))
         .with_h_anchor(HAnchor::RIGHT)
         .with_v_anchor(VAnchor::CENTER);
     // A stack is as tall as it may be, so its height is given.
-    let field = SizedBox::new()
+    SizedBox::new()
         .with_height(48.0)
         .with_child(Box::new(
             Stack::new()
@@ -544,7 +504,21 @@ pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
                 .add_aligned(Box::new(clear)),
         ))
         .with_h_anchor(HAnchor::STRETCH)
-        .with_v_anchor(VAnchor::CENTER);
+        .with_v_anchor(VAnchor::CENTER)
+}
+
+/// Search, paste an address, or bring your own files.
+pub fn add(ui: &Ui, width: f64) -> Box<dyn Widget> {
+    let (state, fonts) = (&ui.state, &ui.fonts);
+    let s = state.clone();
+    let field = search_field(
+        ui,
+        &ui.words,
+        WORDS_FOCUS,
+        "Podcast, book or address",
+        || {},
+        move |text| s.find(text),
+    );
     let (s, words) = (state.clone(), Rc::clone(&ui.words));
     let go = icon_button(
         fonts,
