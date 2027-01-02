@@ -12,19 +12,25 @@ use std::{
 
 #[derive(Default)]
 pub(super) struct Reading {
+    pub pages: super::reader::Pages,
     pub slide: super::page_slide::Slide,
     pub expanded: Cell<bool>,
     start: Cell<i64>,
     from: Cell<f64>,
     pub first: Cell<usize>,
     pub anchor: Cell<usize>,
-    layout_key: RefCell<Option<(EpisodeRef, Size, f64)>>,
+    layout_key: RefCell<Option<(EpisodeRef, Size, f64, crate::state::BookMode)>>,
 }
 
 impl Reading {
     pub fn prepare(&self, state: &AppState, size: Size) {
-        let key = state.current().map(|at| (at, size, state.text_size()));
+        let key = state
+            .current()
+            .map(|at| (at, size, state.text_size(), state.book_mode()));
         if *self.layout_key.borrow() != key {
+            if state.book_mode() != crate::state::BookMode::Read {
+                self.reset();
+            }
             self.slide.drag(0.);
             self.anchor.set(0);
             self.first.set(0);
@@ -34,6 +40,7 @@ impl Reading {
 
     pub fn reset(&self) {
         self.slide.drag(0.);
+        self.pages.clear();
         self.expanded.set(false);
         self.from.set(0.);
         self.anchor.set(0);
@@ -126,7 +133,12 @@ impl Widget for Page {
         let lower = 158. * bottom;
         place(0, Rect::new(side, upper, inner, 202.));
         place(1, Rect::new(0., lower, w, upper - lower));
-        place(2, Rect::new(side, lower - 104., inner, 104.));
+        let footer = if self.state.book_mode() == crate::state::BookMode::Along {
+            116.
+        } else {
+            104.
+        };
+        place(2, Rect::new(side, lower - footer, inner, footer));
         Size::new(w, h)
     }
     fn paint(&mut self, _ctx: &mut dyn DrawCtx) {}

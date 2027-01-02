@@ -531,7 +531,7 @@ pub struct SeekBar {
     /// Whether the pages stand on it, turning amber up to where you are.
     pages: bool,
     /// Where the finger is, while dragging.
-    held: Option<f64>,
+    held: std::rc::Rc<std::cell::Cell<Option<f64>>>,
 }
 
 impl SeekBar {
@@ -543,8 +543,12 @@ impl SeekBar {
             state: state.clone(),
             fonts: fonts.clone(),
             pages: false,
-            held: None,
+            held: Default::default(),
         }
+    }
+    pub fn with_preview(mut self, held: std::rc::Rc<std::cell::Cell<Option<f64>>>) -> Self {
+        self.held = held;
+        self
     }
     pub fn with_pages(mut self) -> Self {
         self.pages = true;
@@ -591,7 +595,10 @@ impl Widget for SeekBar {
     fn paint(&mut self, ctx: &mut dyn DrawCtx) {
         let w = self.bounds.width;
         let secs = self.state.duration();
-        let pos = self.held.map_or(self.state.position(), |part| part * secs);
+        let pos = self
+            .held
+            .get()
+            .map_or(self.state.position(), |part| part * secs);
         let part = if secs > 0.0 { pos / secs } else { 0.0 };
         // Up from the bottom: the times, the bar, and the pages standing on it.
         let y = 38.0;
@@ -599,7 +606,7 @@ impl Widget for SeekBar {
             self.draw_pages(ctx, y + 3.0, part);
         }
         draw_bar(ctx, Rect::new(0.0, y - 3.0, w, 6.0), part);
-        let r = if self.held.is_some() { 11.0 } else { 8.0 };
+        let r = if self.held.get().is_some() { 11.0 } else { 8.0 };
         ctx.set_fill_color(theme::text());
         ctx.begin_path();
         ctx.circle((w * part).clamp(r, (w - r).max(r)), y, r);
@@ -640,26 +647,36 @@ impl Widget for SeekBar {
     fn on_event(&mut self, event: &Event) -> EventResult {
         let secs = self.state.duration();
         match event {
-            Event::MouseDown {
-                button: MouseButton::Left,
-                pos,
-                ..
-            } if secs > 0.0 => {
-                self.held = Some(self.part_at(pos.x));
+            Event::MouseDown { button, pos, .. }
+                if secs > 0.0
+                    && (*button == MouseButton::Left
+                        || (*button == MouseButton::Middle
+                            && agg_gui::touch_pan_travel().is_some())) =>
+            {
+                self.held.set(Some(self.part_at(pos.x)));
             }
-            Event::MouseMove { pos } if self.held.is_some() => {
-                self.held = Some(self.part_at(pos.x));
+            Event::MouseMove { pos } if self.held.get().is_some() => {
+                self.held.set(Some(self.part_at(pos.x)));
             }
             Event::MouseUp {
-                button: MouseButton::Left,
+                button: MouseButton::Left | MouseButton::Middle,
                 pos,
                 ..
-            } if self.held.is_some() => {
-                self.held = None;
-                self.state.seek(self.part_at(pos.x) * secs);
+            } if self.held.get().is_some() => {
+                self.held.set(None);
+                let fraction = self.part_at(pos.x);
+                if self.state.book_mode() == crate::state::BookMode::Along {
+                    if let Some(text) = self.state.passages().filter(|t| !t.is_empty()) {
+                        self.state.turn_page(AppState::cursor_at(&text, fraction));
+                    } else {
+                        self.state.seek(fraction * secs);
+                    }
+                } else {
+                    self.state.seek(fraction * secs);
+                }
             }
             Event::MouseCaptureLost => {
-                self.held = None;
+                self.held.set(None);
                 return EventResult::Ignored;
             }
             _ => return EventResult::Ignored,

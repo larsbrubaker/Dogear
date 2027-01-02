@@ -41,6 +41,58 @@ pub fn modes(ui: &Ui) -> Box<dyn Widget> {
     Box::new(row)
 }
 
+// Keep one chapter's wrapping across player rebuilds. Comparing the Rc also
+// invalidates the lines if the same chapter is fetched again.
+#[derive(Default)]
+pub(super) struct Pages {
+    text: RefCell<Option<Rc<Vec<String>>>>,
+    layout: Cell<(f64, f64)>,
+    lines: RefCell<Vec<Line>>,
+    sheets: [Sheet; 3],
+}
+
+#[derive(Default)]
+struct Sheet {
+    layer: agg_gui::BackbufferState,
+    stamp: Cell<Option<Stamp>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Stamp {
+    size: Size,
+    start: usize,
+    rows: usize,
+    mark: Option<usize>,
+    along: bool,
+    theme: u64,
+}
+
+impl Pages {
+    pub fn clear(&self) {
+        self.text.take();
+        self.lines.take();
+        for sheet in &self.sheets {
+            sheet.stamp.set(None);
+        }
+    }
+
+    fn prepare(&self, ctx: &mut dyn DrawCtx, style: Style, text: &Rc<Vec<String>>, width: f64) {
+        if self.layout.get() == (width, style.size)
+            && self
+                .text
+                .borrow()
+                .as_ref()
+                .is_some_and(|old| Rc::ptr_eq(old, text))
+        {
+            return;
+        }
+        self.clear();
+        self.layout.set((width, style.size));
+        self.text.replace(Some(text.clone()));
+        self.lines.replace(typeset(ctx, style, text, width));
+    }
+}
+
 struct Line {
     start: f64,
     words: String,
@@ -96,10 +148,12 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
     let next = turns.clone();
     let page_numbers = Rc::new(Cell::new((0, 0)));
     let numbers = page_numbers.clone();
-    let lines = RefCell::new(Vec::new());
+    let preview_lines = RefCell::new(Vec::new());
+    let scrub = Rc::new(Cell::new(None));
+    let preview_part = scrub.clone();
     let measured = Cell::new((0., None));
-    let text = state.passages();
-    let failed = text.as_ref().is_some_and(|v| v.is_empty());
+    let chapter = state.passages();
+    let failed = chapter.as_ref().is_some_and(|v| v.is_empty());
     if failed {
         ui.reading.reset();
     }
@@ -111,7 +165,7 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
         let style = Style::new(&font, pt, theme::text());
         let preview = browse.borrow();
         let peek = preview.as_ref().filter(|p| !p.text.is_empty());
-        let visible = peek.map(|p| &p.text).or(text.as_deref());
+        let visible = peek.map(|p| &p.text).or(chapter.as_deref());
         let Some(text) = visible.filter(|v| !v.is_empty()) else {
             let message = if failed {
                 "Text unavailable · Tap to retry"
@@ -128,19 +182,27 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             );
             return;
         };
-        let side = if silent {
-            super::reading_layout::inset(size.width)
-        } else {
-            0.
-        };
+        let side = super::reading_layout::inset(size.width);
         let width = size.width - 2. * side;
-        let key = (width, peek.map(|p| p.section));
-        if measured.replace(key) != key {
-            lines.replace(typeset(ctx, style, text, width - 24.));
-        }
-        let lines = lines.borrow();
+        let lines = if let Some(p) = peek {
+            let key = (width, Some(p.section));
+            if measured.replace(key) != key {
+                preview_lines.replace(typeset(ctx, style, text, width - 24.));
+            }
+            preview_lines.borrow()
+        } else {
+            reading
+                .pages
+                .prepare(ctx, style, chapter.as_ref().unwrap(), width - 24.);
+            reading.pages.lines.borrow()
+        };
         let cursor = peek
             .and_then(|p| p.cursor)
+            .or_else(|| {
+                preview_part
+                    .get()
+                    .map(|part| crate::AppState::cursor_at(text, part))
+            })
             .unwrap_or_else(|| state.cursor(text));
         let current = lines
             .partition_point(|l| l.start <= cursor)
@@ -200,7 +262,7 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
         let depth = step * (short + fraction * (tall - short));
         ctx.save();
         ctx.clip_rect(0., top - depth, size.width, depth);
-        let dx = if silent && peek.is_none() {
+        let dx = if peek.is_none() && preview_part.get().is_none() {
             reading.slide.offset(state.now_ms())
         } else {
             0.
@@ -251,13 +313,42 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             }
             ctx.save();
             ctx.translate(x, 0.);
-            for (n, line) in lines
-                .iter()
-                .skip(start)
-                .take(limit)
-                .take((depth / step).ceil() as usize)
-                .enumerate()
-            {
+            // Three slots cover this page and either neighbor. Translate
+            // retained textures during motion, then restore pixel alignment.
+            let sheet = &reading.pages.sheets[start.div_ceil(count) % 3];
+            let rows = limit.min((depth / step).ceil() as usize);
+            let stamp = Stamp {
+                size,
+                start,
+                rows,
+                mark: ((along || cursor > 0.) && (start..start + rows).contains(&current))
+                    .then_some(current),
+                along,
+                theme: agg_gui::theme::current_thread_visuals_epoch(),
+            };
+            let cache = ctx.supports_retained_layers()
+                && peek.is_none()
+                && preview_part.get().is_none()
+                && (fraction == 0. || fraction == 1.);
+            if cache {
+                let key = sheet.layer.id();
+                if sheet.stamp.get() == Some(stamp)
+                    && (ctx.composite_retained_layer(key, size.width, size.height, 1.)
+                        || (dx != 0.
+                            && ctx.composite_retained_layer_scaled(
+                                key,
+                                size.width,
+                                size.height,
+                                1.,
+                            )))
+                {
+                    ctx.restore();
+                    continue;
+                }
+                ctx.push_retained_layer_with_alpha(key, size.width, size.height, 1.);
+                sheet.stamp.set(Some(stamp));
+            }
+            for (n, line) in lines.iter().skip(start).take(rows).enumerate() {
                 let y = top - step * (n as f64 + 0.5);
                 let active = (along || peek.is_some()) && start + n == current;
                 if !active && start + n == current && cursor > 0. {
@@ -271,7 +362,7 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
                 if active {
                     fill_round(
                         ctx,
-                        Rect::new(3., y - step / 2., size.width - 6., step),
+                        Rect::new(side + 3., y - step / 2., width - 6., step),
                         4.,
                         theme::accent().with_alpha(0.17),
                     );
@@ -295,6 +386,9 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
                     Align::Left,
                 );
             }
+            if cache {
+                ctx.pop_layer();
+            }
             ctx.restore();
         }
         ctx.restore();
@@ -317,8 +411,6 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
         Box::new(tappable(body, 0., "Retry loading book", move || {
             state.retry_text()
         }))
-    } else if along {
-        Box::new(body)
     } else {
         Box::new(body.with_swipe(super::page_slide::Gesture {
             reading: ui.reading.clone(),
@@ -330,7 +422,8 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
     let state = &ui.state;
     let fonts = &ui.fonts;
     let page = if along {
-        column = column.add(body).add(Box::new(SeekBar::new(state, fonts)));
+        let footer =
+            FlexColumn::new().add(Box::new(SeekBar::new(state, fonts).with_preview(scrub)));
         let row = FlexRow::new()
             .with_fit_width(true)
             .with_h_anchor(HAnchor::CENTER)
@@ -339,7 +432,7 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             .add(Box::new(skip_button(state, fonts, 48., false)))
             .add(Box::new(play_button(state, fonts, 60.)))
             .add(Box::new(skip_button(state, fonts, 48., true)));
-        ui.page("read-along", size.width, column.add(Box::new(row)))
+        super::reading_layout::build(ui, size, column, body, footer.add(Box::new(row)))
     } else {
         let state = state.clone();
         let font = fonts.ui.clone();

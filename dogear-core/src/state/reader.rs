@@ -156,7 +156,7 @@ impl AppState {
     }
 
     pub fn turn_page(&self, cursor: f64) {
-        if self.book_mode() != BookMode::Read {
+        if self.book_mode() == BookMode::Listen {
             return;
         }
         let Some(text) = self.passages() else { return };
@@ -167,15 +167,20 @@ impl AppState {
         let before = text[..index].iter().map(String::len).sum::<usize>() as f64
             + cursor.fract() * text[index].len() as f64;
         let fraction = before / text.iter().map(String::len).sum::<usize>().max(1) as f64;
+        let resume = self.is_playing();
         self.unload();
         self.0.reader.cursor.set(Some(cursor));
         self.0.playback.pos.set(self.duration() * fraction);
         self.keep_place();
-        self.saved_change();
+        if let Some(at) = self.current().filter(|_| resume) {
+            self.start_at_bookmark(&at);
+        } else {
+            self.saved_change();
+        }
     }
 
     pub fn adjacent_chapter(&self, forward: bool) {
-        if self.book_mode() != BookMode::Read {
+        if self.book_mode() == BookMode::Listen {
             return;
         }
         let Some(at) = self.current() else { return };
@@ -191,7 +196,16 @@ impl AppState {
             .episodes
             .get(target)
             .map(|ep| EpisodeRef::new(&at.show, &ep.id));
+        let previous_text = if !forward && self.book_mode() == BookMode::Along {
+            next.as_ref().and_then(|ep| {
+                show.read_aloud()
+                    .map(|book| self.preview_text(book, &ep.episode))
+            })
+        } else {
+            None
+        };
         drop(lib);
+        let resume = self.is_playing();
         if forward {
             self.0.library.borrow_mut().set_progress(
                 &at,
@@ -207,17 +221,31 @@ impl AppState {
         }
         if let Some(next) = next {
             self.unload();
-            self.0.library.borrow_mut().current = Some(next);
+            self.0.library.borrow_mut().current = Some(next.clone());
             self.show_saved_place();
-            self.0
-                .playback
-                .pos
-                .set(if forward { 0. } else { self.duration() });
-            self.0
-                .reader
-                .cursor
-                .set(if forward { Some(0.) } else { None });
+            let (position, cursor) = if forward {
+                (0., Some(0.))
+            } else if let Some(text) = previous_text {
+                // Start the last passage, never seek a playing track to its end.
+                let total = text.iter().map(String::len).sum::<usize>();
+                if let Some(last) = text.last().filter(|_| total > 0) {
+                    (
+                        self.duration() * (total - last.len()) as f64 / total as f64,
+                        Some((text.len() - 1) as f64),
+                    )
+                } else {
+                    ((self.duration() - 15.).max(0.), None)
+                }
+            } else {
+                (self.duration(), None)
+            };
+            self.0.playback.pos.set(position);
+            self.0.reader.cursor.set(cursor);
             self.keep_place();
+            if resume {
+                self.start_at_bookmark(&next);
+                return;
+            }
         } else if forward {
             self.unload();
             self.0.library.borrow_mut().current = None;

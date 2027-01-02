@@ -97,7 +97,9 @@ impl Gesture {
                 let dx = pos.x - x;
                 let edge = width / 4.;
                 let swipe = dx.abs() > 44. && dx.abs() > (pos.y - y).abs() * 1.5;
-                let tap = *button == MouseButton::Left && dx.hypot(pos.y - y) <= 10.;
+                let tap = self.state.book_mode() == crate::state::BookMode::Read
+                    && *button == MouseButton::Left
+                    && dx.hypot(pos.y - y) <= 10.;
                 let direction = if swipe {
                     Some(dx < 0.)
                 } else if tap && x < edge && pos.x < edge {

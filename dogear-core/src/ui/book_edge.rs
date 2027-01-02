@@ -234,16 +234,20 @@ impl Widget for Edge {
         );
         fill_round(ctx, Rect::new(INSET, 16., w, 16.), 1., paper);
         fill_round(ctx, Rect::new(INSET, 16., x - INSET, 16.), 1., theme::GOLD);
-        for i in 1..(w / 3.) as usize {
-            let u = INSET + 3. * i as f64;
-            let h = 10. + ((i * 7) % 6) as f64;
-            fill_round(ctx, Rect::new(u, 16., 0.8, h), 0., ink.with_alpha(0.22));
-            fill_round(
-                ctx,
-                Rect::new(u + 1., 17., 0.8, h - 1.),
-                0.,
-                Color::white().with_alpha(0.29),
-            );
+        // Batch all the page edges in two paths instead of issuing two
+        // separate fills per leaf on every frame of a swipe.
+        for (offset, color) in [
+            (0., ink.with_alpha(0.22)),
+            (1., Color::white().with_alpha(0.29)),
+        ] {
+            ctx.set_fill_color(color);
+            ctx.begin_path();
+            for i in 1..(w / 3.) as usize {
+                let u = INSET + 3. * i as f64;
+                let h = 10. + ((i * 7) % 6) as f64;
+                ctx.rect(u + offset, 16. + offset, 0.8, h - offset);
+            }
+            ctx.fill();
         }
         let mut last = INSET;
         for section in self.map.sections.iter().skip(1) {
@@ -287,11 +291,11 @@ impl Widget for Edge {
     }
     fn on_event(&mut self, event: &Event) -> EventResult {
         match event {
-            Event::MouseDown {
-                button: MouseButton::Left,
-                pos,
-                ..
-            } => {
+            Event::MouseDown { button, pos, .. }
+                if (*button == MouseButton::Left
+                    || (*button == MouseButton::Middle
+                        && agg_gui::touch_pan_travel().is_some())) =>
+            {
                 self.dragging = true;
                 self.preview(pos.x);
             }
@@ -303,7 +307,7 @@ impl Widget for Edge {
                 }
             }
             Event::MouseUp {
-                button: MouseButton::Left,
+                button: MouseButton::Left | MouseButton::Middle,
                 pos,
                 ..
             } if self.dragging => {

@@ -277,7 +277,11 @@ impl AppState {
         let Some(at) = self.current() else { return };
         let playback = &self.0.playback;
         let (pos, secs) = (playback.pos.get(), playback.secs.get());
-        if pos <= 0.0 && self.library().progress(&at).at_ms == 0 {
+        // An explicit page turn to the start is a bookmark too.
+        if pos <= 0.0
+            && self.0.reader.cursor.get().is_none()
+            && self.library().progress(&at).at_ms == 0
+        {
             return;
         }
         let near = if self.is_music(&at) {

@@ -76,7 +76,7 @@ impl Ui {
 
 fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
     let screen = ui.state.screen();
-    if screen != Screen::Playing || ui.state.book_mode() != crate::state::BookMode::Read {
+    if screen != Screen::Playing || ui.state.book_mode() == crate::state::BookMode::Listen {
         ui.reading.reset();
     }
     if screen == Screen::Cover {

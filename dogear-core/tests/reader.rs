@@ -148,3 +148,35 @@ fn book_navigation_respects_pause_and_does_not_consume_the_queue() {
     assert_eq!(platform.last_track().unwrap().start, 1200.);
     assert!(state.is_queued(&target));
 }
+
+#[test]
+fn read_along_turns_resume_only_when_playing() {
+    let (state, platform, at) = setup();
+    state.read_book(&at);
+    state.passages();
+    state.chapter_text(1, vec!["first".into(), "later".into()]);
+    state.set_book_mode(Along);
+    state.audio_playing();
+    state.turn_page(1.25);
+    let track = platform.last_track().unwrap();
+    assert_eq!(track.cursor, Some(1.25));
+    assert_eq!(track.start, 375.);
+    assert!(state.is_playing());
+    state.audio_paused();
+    let plays = platform.tracks.borrow().len();
+    state.turn_page(0.);
+    assert!(!state.is_playing());
+    assert_eq!(platform.tracks.borrow().len(), plays);
+    state.toggle();
+    assert_eq!(platform.last_track().unwrap().cursor, Some(0.));
+    state.adjacent_chapter(true);
+    assert_eq!(state.current().unwrap().episode, "002");
+    assert!(state.is_playing());
+    assert_eq!(state.book_mode(), Along);
+    assert_eq!(platform.last_track().unwrap().start, 0.);
+    assert_eq!(platform.last_track().unwrap().cursor, Some(0.));
+    state.adjacent_chapter(false);
+    assert_eq!(state.current(), Some(at));
+    assert!(state.position() < state.duration());
+    assert!(state.is_playing());
+}

@@ -86,10 +86,19 @@ pub(super) fn check_highlight(h: &mut Harness) {
     let top = highlighted(h.frame());
     h.state.narrated_time(401., 2900., Some(1.65));
     assert!(highlighted(h.frame()) > top);
+    let before = h.state.position();
     touch(h, 195., 400., -100., 0.);
+    let after = h.state.position();
+    assert!(after > before);
+    assert_eq!(
+        h.platform.last_track().unwrap().cursor,
+        Some(h.state.cursor(&[]))
+    );
+    assert!(h.state.is_playing());
     touch(h, 195., 400., 0., 0.);
     h.platform.now.set(NOW + 500);
-    assert!(highlighted(h.frame()) > top);
+    assert!(highlighted(h.frame()) < top);
+    assert_eq!(h.state.position(), after);
     h.state.narrated_time(400., 2900., Some(1.25));
 }
 
@@ -153,4 +162,55 @@ fn slide_out_before_loading_the_next_chapter() {
     h.platform.now.set(NOW + 300);
     h.frame();
     assert_eq!(h.state.current(), Some(EpisodeRef::new("holmes", "e1")));
+}
+
+#[test]
+fn along_pages_and_both_scrubbers_accept_touch() {
+    use dogear_core::state::BookMode;
+    let mut lib = sample();
+    lib.show_mut("holmes").unwrap().source = Source::Shelf {
+        list: dogear_core::shelf::BOOKS.into(),
+        id: "holmes".into(),
+    };
+    let mut h = Harness::new(PHONE, lib);
+    h.state.read_book(&EpisodeRef::new("holmes", "e0"));
+    h.frame();
+    h.state.chapter_text(
+        1,
+        vec![(0..400).map(|i| format!("Line number {i}.\n")).collect()],
+    );
+    h.state.turn_page(0.);
+    h.state.set_book_mode(BookMode::Along);
+    h.state.audio_playing();
+    h.frame();
+    h.check("along-controls");
+    touch(&mut h, 250., 360., -125., 0.);
+    assert!(h.state.position() > 0.);
+    h.platform.now.set(NOW + 300);
+    h.frame();
+    h.state.audio_paused();
+    touch(&mut h, 100., 360., 125., 0.);
+    assert_eq!(h.state.position(), 0.);
+    assert!(!h.state.is_playing());
+    h.platform.now.set(NOW + 600);
+    h.frame();
+    let (dev, id) = (TouchDeviceId(1), TouchId(1));
+    let before = h.frame();
+    h.app.on_touch_start(dev, id, 45., 704., None);
+    h.app.on_touch_move(dev, id, 285., 704., None);
+    let preview = h.frame();
+    h.check("scrub-preview");
+    assert!(preview[390 * 250 * 4..390 * 600 * 4] != before[390 * 250 * 4..390 * 600 * 4]);
+    assert_eq!(h.state.position(), 0.);
+    h.app.on_touch_end(dev, id);
+    h.frame();
+    assert!((h.state.cursor(&[]) - 0.75).abs() < 0.02);
+    assert!(!h.state.is_playing());
+    h.state.toggle();
+    h.state.audio_playing();
+    h.frame();
+    touch(&mut h, 145., 200., 182., 0.);
+    assert_eq!(h.state.current().unwrap().episode, "e2");
+    assert!(h.state.is_playing());
+    assert_eq!(h.state.book_mode(), BookMode::Along);
 }
