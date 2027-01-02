@@ -13,6 +13,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+url = "2"
 agg-gui = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

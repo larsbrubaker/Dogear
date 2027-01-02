@@ -65,6 +65,7 @@ pub trait Platform {
     /// site is known to be there to answer.
     fn send_sync(&self, request: &str) -> bool;
     fn open_sign_in(&self);
+    fn open_url(&self, url: &str);
     /// Only the standalone website needs its own link back to the catalog.
     fn show_catalog_link(&self) -> bool {
         false
@@ -173,6 +174,9 @@ impl Platform for RecordingPlatform {
     fn send_sync(&self, request: &str) -> bool {
         self.sent.borrow_mut().push(request.into());
         self.site.get()
+    }
+    fn open_url(&self, url: &str) {
+        self.note(format!("open {url}"));
     }
     fn open_sign_in(&self) {
         self.note("sign in");

@@ -10,6 +10,7 @@ mod account;
 mod adding;
 mod navigation;
 mod places;
+mod resources;
 pub(crate) use navigation::BookMap;
 mod player;
 mod reader;
@@ -56,6 +57,7 @@ struct Inner {
     reader: reader::Reader,
     previous: RefCell<Option<navigation::Place>>,
     account: account::Account,
+    resources: resources::Cache,
     search: RefCell<Search>,
     shelves: shelves::Shelves,
     wants: RefCell<HashMap<u64, Want>>,
@@ -86,6 +88,7 @@ impl AppState {
             reader: reader::Reader::default(),
             previous: RefCell::default(),
             account,
+            resources: Default::default(),
             search: RefCell::default(),
             shelves: shelves::Shelves::default(),
             wants: RefCell::default(),

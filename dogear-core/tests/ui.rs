@@ -646,3 +646,84 @@ fn opening_a_saved_podcast_without_notes_fetches_only_metadata() {
         Some("Notes from the publisher")
     );
 }
+
+#[test]
+fn open_publisher_links_and_transcript_from_directory_episode() {
+    let id = "https://feeds.example.org/show";
+    let mut lib = sample();
+    let mut pod = show(id, "Talks", "A", Kind::Podcast, &["A conversation"]);
+    pod.episodes[0].notes = Some("A guest".into());
+    pod.source = Source::Apple { id: 55 };
+    lib.add_show(pod);
+    let mut h = Harness::new(PHONE, lib);
+    let at = EpisodeRef::new(id, "e0");
+    h.state.open(Screen::Details(at.clone()));
+    let (ticket, url) = h.platform.fetches.take().pop().unwrap();
+    assert_eq!(url, id);
+    h.state.fetched(ticket,Fetched::Text(r#"<rss><channel><item><guid>e0</guid><title>Talk</title>
+      <description><![CDATA[<p><a href="https://guest.example.org/">Guest website</a> and notes</p>]]></description>
+      <podcast:transcript url="https://example.org/words.vtt" type="text/vtt"/>
+      <enclosure url="https://example.org/audio.mp3"/></item></channel></rss>"#.into()));
+    h.check("linked");
+    assert!(h.platform.fetches.take().is_empty());
+    h.tap(65., 424.);
+    assert!(h
+        .platform
+        .take_calls()
+        .iter()
+        .any(|call| call == "open https://guest.example.org/"));
+    h.tap(174., 330.);
+    assert_eq!(h.state.screen(), Screen::Transcript(at.clone()));
+    let (ticket, url) = h.platform.fetches.take().pop().unwrap();
+    assert_eq!(url, "https://example.org/words.vtt");
+    h.state.fetched(
+        ticket,
+        Fetched::Text("WEBVTT\n\n00:00.000 --> 00:02.000\nOpening remarks".into()),
+    );
+    h.check("transcript");
+    h.tap(43., 40.);
+    assert_eq!(h.state.screen(), Screen::Details(at));
+    assert!(h.platform.fetches.take().is_empty());
+    assert!(h.platform.last_track().is_none());
+}
+
+#[test]
+fn publisher_transcript_requires_a_matching_page() {
+    let id = "https://feeds.simplecast.com/Y8lFbOT4";
+    let mut lib = sample();
+    let mut pod = show(
+        id,
+        "Freakonomics Radio",
+        "A",
+        Kind::Podcast,
+        &["“What’s Next?”"],
+    );
+    pod.episodes[0].notes = Some("A question".into());
+    lib.add_show(pod);
+    let mut h = Harness::new(PHONE, lib);
+    let at = EpisodeRef::new(id, "e0");
+    for title in ["Other", "What’s Next?"] {
+        h.state.open(Screen::Details(at.clone()));
+        let (ticket, url) = h
+            .platform
+            .fetches
+            .take()
+            .into_iter()
+            .find(|(_, u)| u.contains("oembed"))
+            .unwrap();
+        assert!(url.contains("whats-next"));
+        h.state.fetched(
+            ticket,
+            Fetched::Text(format!(r#"{{"title":"{title} - Freakonomics"}}"#)),
+        );
+        h.frame();
+        h.tap(80., 328.);
+        let opened = h
+            .platform
+            .take_calls()
+            .iter()
+            .any(|c| c == "open https://freakonomics.com/podcast/whats-next/#transcript");
+        assert_eq!(opened, title != "Other");
+        h.state.back();
+    }
+}

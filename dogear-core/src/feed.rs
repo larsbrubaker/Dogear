@@ -20,6 +20,7 @@ fn attribute(tag: &BytesStart, name: &str) -> Option<String> {
 #[derive(Default)]
 struct Item {
     notes: String,
+    resources: crate::notes::Resources,
     title: String,
     guid: String,
     media: String,
@@ -31,6 +32,15 @@ struct Item {
 
 /// Read the feed at `address`. `None` when it isn't a feed with anything to play.
 pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
+    read(xml, address, now_ms, |_, _| {})
+}
+
+pub(crate) fn read(
+    xml: &str,
+    address: &str,
+    now_ms: i64,
+    mut collect: impl FnMut(&str, crate::notes::Resources),
+) -> Option<Show> {
     let mut reader = Reader::from_str(xml);
     let config = reader.config_mut();
     // Real feeds are often not quite well formed; read what can be read.
@@ -105,8 +115,16 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
                         "title" => item.title = words,
                         "itunes:title" if item.title.is_empty() => item.title = words,
                         "guid" => item.guid = words,
+                        "link" => item.resources.page = words,
                         "description" | "content:encoded" | "itunes:summary" => {
                             let notes = plain_notes(&words);
+                            if item.resources.html.is_empty()
+                                || words.contains("href=")
+                                || (notes.len() > item.notes.len()
+                                    && !item.resources.html.contains("href="))
+                            {
+                                item.resources.html = words.chars().take(32000).collect();
+                            }
                             if notes.len() > item.notes.len() {
                                 item.notes = notes;
                             }
@@ -154,7 +172,15 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
             items.reverse();
         }
     }
-    show.episodes = items.into_iter().map(episode).collect();
+    show.episodes = items
+        .into_iter()
+        .map(|mut item| {
+            let resources = std::mem::take(&mut item.resources);
+            let ep = episode(item);
+            collect(&ep.id, resources);
+            ep
+        })
+        .collect();
     if show.kind != Kind::Podcast {
         for episode in &mut show.episodes {
             episode.notes = None;
@@ -165,6 +191,12 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
 
 fn open(name: &str, tag: &BytesStart, show: &mut Show, item: Option<&mut Item>) {
     match (name, item) {
+        ("podcast:transcript", Some(item)) => {
+            if let Some(url) = attribute(tag, "url") {
+                item.resources
+                    .offer(&url, &attribute(tag, "type").unwrap_or_default());
+            }
+        }
         ("enclosure", Some(item)) => {
             let audio = attribute(tag, "type")
                 .is_none_or(|t| !t.starts_with("video") && !t.starts_with("image"));

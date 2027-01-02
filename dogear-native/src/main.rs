@@ -225,6 +225,14 @@ impl Platform for Mac {
     fn send_sync(&self, message: &str) -> bool {
         account::send(message)
     }
+    fn open_url(&self, url: &str) {
+        let target = url.to_owned();
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("/usr/bin/open")
+                .arg(target)
+                .status();
+        });
+    }
     fn open_sign_in(&self) {
         account::connect()
     }

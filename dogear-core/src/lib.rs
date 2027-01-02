@@ -20,6 +20,7 @@ pub mod directory;
 pub mod feed;
 pub mod fonts;
 pub mod model;
+mod notes;
 pub mod platform;
 pub mod playlists;
 pub mod shelf;

@@ -69,16 +69,34 @@ pub fn page(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
         "Add to queue"
     };
     let queue = text_button(fonts, queue, false, move || s.toggle_queued(&target));
-    column = column
-        .add(Box::new(
-            FlexRow::new()
-                .with_h_anchor(HAnchor::STRETCH)
-                .with_gap(8.)
-                .add_flex(Box::new(start), 1.)
-                .add_flex(Box::new(queue), 1.),
-        ))
-        .add(heading(fonts, "Episode notes"));
-    match episode.notes.as_deref() {
+    column = column.add(Box::new(
+        FlexRow::new()
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_gap(8.)
+            .add_flex(Box::new(start), 1.)
+            .add_flex(Box::new(queue), 1.),
+    ));
+    let (text, transcript, page) =
+        state.episode_notes(at, episode.notes.as_deref().unwrap_or_default());
+    if let Some(source) = transcript {
+        let (s, target) = (state.clone(), at.clone());
+        let label = if source.inline {
+            "Read transcript"
+        } else {
+            "Read transcript on website ›"
+        };
+        column = column.add(Box::new(
+            text_button(fonts, label, false, move || {
+                s.read_transcript(&target, &source)
+            })
+            .with_margin(agg_gui::Insets {
+                top: 10.,
+                ..Default::default()
+            }),
+        ));
+    }
+    column = column.add(heading(fonts, "Episode notes"));
+    match (!text.is_empty() || episode.notes.is_some()).then_some(text.as_str()) {
         Some(text) if !text.is_empty() => {
             for paragraph in text.lines() {
                 let label = paragraph.trim_start_matches("• ");
@@ -86,12 +104,14 @@ pub fn page(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
                     column = column.add(heading(fonts, label.trim_end_matches(':')));
                     continue;
                 }
+                let s = state.clone();
                 column = column.add(Box::new(
-                    Label::new(paragraph, fonts.ui.clone())
+                    agg_gui::MarkdownView::new(paragraph, fonts.ui.clone())
                         .with_font_size(17.)
-                        .with_color(theme::text())
-                        .with_wrap(true)
-                        .with_margin(BELOW),
+                        .with_padding(0.)
+                        .with_h_anchor(HAnchor::STRETCH)
+                        .with_margin(BELOW)
+                        .on_link_click(move |url| s.open_link(url)),
                 ));
             }
         }
@@ -112,5 +132,51 @@ pub fn page(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
                 )));
         }
     }
+    if let Some(url) = page {
+        let s = state.clone();
+        column = column.add(Box::new(text_button(
+            fonts,
+            "Publisher’s episode page ›",
+            false,
+            move || s.open_link(&url),
+        )));
+    }
     ui.page(&format!("details:{at:?}"), width, column)
+}
+
+pub fn transcript(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
+    let fonts = &ui.fonts;
+    let (url, text, loading) = ui.state.transcript();
+    let mut column = FlexColumn::new()
+        .add(back(ui))
+        .add(heading(fonts, "Transcript"));
+    if let Some((_, episode)) = ui.state.library().find(at) {
+        column = column.add(note(fonts, &episode.title));
+    }
+    if let Some(text) = text {
+        for paragraph in text.lines().filter(|s| !s.trim().is_empty()) {
+            column = column.add(Box::new(
+                Label::new(paragraph, fonts.ui.clone())
+                    .with_has_backbuffer(false)
+                    .with_break_long_words(true)
+                    .with_font_size(17.)
+                    .with_color(theme::text())
+                    .with_wrap(true)
+                    .with_margin(BELOW),
+            ));
+        }
+    } else if loading {
+        column = column.add(note(fonts, "Loading transcript…"));
+    } else {
+        let state = ui.state.clone();
+        column = column
+            .add(note(fonts, "Dog Ear couldn’t display this transcript."))
+            .add(Box::new(text_button(
+                fonts,
+                "Open original transcript ›",
+                false,
+                move || state.open_link(&url),
+            )));
+    }
+    ui.page(&format!("transcript:{at:?}"), width, column)
 }

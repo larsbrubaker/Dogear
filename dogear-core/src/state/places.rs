@@ -14,6 +14,7 @@ pub enum Screen {
     /// One show's episodes, by show id.
     Show(String),
     Details(EpisodeRef),
+    Transcript(EpisodeRef),
     /// One playlist, by its id.
     Playlist(String),
     /// Picking songs for a playlist.
@@ -28,6 +29,7 @@ impl Screen {
     /// Whether what it shows is still in `library`.
     fn is_in(&self, library: &Library) -> bool {
         match self {
+            Self::Transcript(_) => false, // A downloaded transcript lives only in memory.
             Self::Home | Self::Library | Self::Add => true,
             Self::Show(id) => library.show(id).is_some(),
             Self::Playlist(id) | Self::Songs(id) => library.playlist(id).is_some(),
@@ -107,6 +109,7 @@ impl AppState {
             {
                 self.refresh(&at.show);
             }
+            self.load_resources(&at);
         }
         let mut way = self.0.behind.borrow().clone();
         way.push(self.screen());
@@ -126,6 +129,9 @@ impl AppState {
         if let Some(screen) = way.pop() {
             self.0.screen.replace(screen);
             self.0.behind.replace(way);
+            if let Screen::Details(at) = self.screen() {
+                self.load_resources(&at);
+            }
         }
     }
 }

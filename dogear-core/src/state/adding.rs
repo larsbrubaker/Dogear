@@ -2,7 +2,6 @@
 
 use super::{AppState, Screen};
 use crate::directory::{self, Found};
-use crate::feed;
 use crate::model::{Episode, Kind, Show, Source};
 use crate::platform::{Fetched, PickedFile};
 use crate::shelf;
@@ -16,6 +15,9 @@ const AUDIO_ENDINGS: [&str; 9] = [
 /// Why a page was asked for.
 #[derive(Clone, Debug)]
 pub(super) enum Want {
+    Resources(String),
+    Publisher(crate::model::EpisodeRef, String),
+    Transcript(String),
     Podcasts(String),
     Books(String),
     /// A show's episodes from a directory.
@@ -273,6 +275,11 @@ impl AppState {
         };
         let list = |shows: Option<Vec<Found>>| shows.map_or(SearchList::Failed, SearchList::Found);
         match want {
+            Want::Resources(id) => {
+                self.read_resources(&id, text);
+            }
+            Want::Publisher(at, url) => self.publisher_arrived(at, url, text),
+            Want::Transcript(url) => self.transcript_arrived(&url, text),
             Want::Podcasts(words) => {
                 let mut search = self.0.search.borrow_mut();
                 if search.words == words {
@@ -306,14 +313,14 @@ impl AppState {
                     _ => self.no_answer(&id),
                 }
             }
-            Want::Feed(id) => match text.and_then(|text| feed::parse(text, &id, now)) {
+            Want::Feed(id) => match self.read_resources(&id, text) {
                 Some(show) => self.take_episodes(&id, show.episodes, now),
                 None => self.no_answer(&id),
             },
             Want::Shelf(list) => self.shelf_arrived(list, &answer),
             Want::Link(url) => match answer {
                 Fetched::Audio => self.add_link(&url),
-                Fetched::Text(text) => match feed::parse(&text, &url, now) {
+                Fetched::Text(text) => match self.read_resources(&url, Some(&text)) {
                     Some(show) => self.follow_read(show),
                     None => self.tell("That page isn't a podcast feed or a sound file."),
                 },

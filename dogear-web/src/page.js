@@ -443,6 +443,16 @@ export function dg_show_catalog_link() {
   return location.hostname === 'dogear.stream';
 }
 
+export function dg_open_url(url) {
+  const target = new URL(url);
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') return;
+  const link = document.createElement('a');
+  link.href = target.href;
+  link.rel = 'noopener noreferrer';
+  link.target = '_blank';
+  link.click();
+}
+
 export function dg_open_catalog() {
   location.assign('https://greatfriendsgames.com/');
 }

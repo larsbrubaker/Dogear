@@ -79,6 +79,7 @@ fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
         return playing::build(ui, size);
     }
     let page = match &screen {
+        Screen::Transcript(at) => details::transcript(ui, at, size.width),
         Screen::Details(at) => details::page(ui, at, size.width),
         Screen::Library => lists::library(ui, size.width),
         Screen::Add => lists::add(ui, size.width),

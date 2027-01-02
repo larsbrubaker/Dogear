@@ -65,6 +65,7 @@ extern "C" {
     fn dg_send_sync(request: &str) -> bool;
     fn dg_show_catalog_link() -> bool;
     fn dg_open_catalog();
+    fn dg_open_url(url: &str);
     fn dg_sign_in();
     fn dg_can_sign_out() -> bool;
     fn dg_sign_out();
@@ -215,6 +216,9 @@ impl Platform for WebPlatform {
     }
     fn show_catalog_link(&self) -> bool {
         dg_show_catalog_link()
+    }
+    fn open_url(&self, url: &str) {
+        dg_open_url(url);
     }
     fn open_catalog(&self) {
         dg_open_catalog();
