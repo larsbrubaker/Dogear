@@ -80,8 +80,27 @@ Apple's podcast directory and the Internet Archive; sound comes straight from ea
 Clearing the browser's data clears your library.
 
 On [Great Friends Games](https://greatfriendsgames.com/dogear) you can sign in, and your shows, your
-place in each, your queue and your playlists are kept in your account too, the same on every device. Your own files
-stay in the browser you added them to.
+place in each, your queue and your playlists are kept in your account too, the same on every device. Audio files stay on the device you added them to.
+
+### Private books
+
+The Mac command-line importer converts compatible, unencrypted EPUB 2 novels to
+reader text, chapter headings and a JPEG cover. Sign in through Library first.
+Prepare files in a private working directory outside the source tree. From there,
+run the following with the paths to your checkout and installed app.
+
+```sh
+umask 077
+python3 /path/to/Dogear/scripts/import_epub.py /path/to/book.epub
+"/path/to/Dog Ear.app/Contents/MacOS/dogear" --import-books book.dogear
+```
+
+Importing uploads the prepared book to your connected Great Friends Games account.
+Open Library on another signed-in device to read it. Keep the original EPUB for
+its layout, illustrations and backup. The importer supports up to 50 private books
+per account and 1.5 MB per prepared book. A SHA-256 checksum of the normalized
+book data lets identical uploads share storage. Each account has separate access
+and progress. Removing the last reference deletes the stored book.
 
 Treat a private feed's address as a password. Dog Ear never logs it. Signed in, it is kept in your
 account with the rest of your library.

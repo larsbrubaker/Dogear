@@ -188,7 +188,7 @@ NSURLSessionDataTask *de_asset(NSString *file, void (^done)(NSInteger, NSData *)
         NSInteger status=error ? 0 : [(NSHTTPURLResponse *)response statusCode];
         if (sent!=generation) status=401;
         if (status==401 || status==403)
-            failure(@"Connect to Great Friends Games in Library to download voices.");
+            failure(@"Connect to Great Friends Games in Library to download books or voices.");
         done(status,status==200 ? data : nil);
     }];
     [task resume];
@@ -223,5 +223,94 @@ int de_voice(const char *name, const char *destination, void *context,
             }
         }
         return result;
+    }
+}
+
+// Only called on a background thread. Keep the credential on the main queue.
+void de_book(const char *file, void *context, void (*copy)(void *, const void *, size_t)) {
+    @autoreleasepool {
+        NSString *name=@(file);
+        dispatch_semaphore_t ready=dispatch_semaphore_create(0);
+        __block NSData *reply;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            de_asset(name, ^(NSInteger status, NSData *data) {
+                if (status==200) reply=data;
+                dispatch_semaphore_signal(ready);
+            });
+        });
+        dispatch_semaphore_wait(ready,DISPATCH_TIME_FOREVER);
+        if (reply.length) copy(context,reply.bytes,reply.length);
+    }
+}
+
+// The command-line importer runs without the GUI. Use the same scoped session
+// and redirect policy. Fetch each asset back before reporting success.
+static NSData *transfer(NSString *path, NSData *upload, NSString *account, int *code) {
+    NSURL *url=[NSURL URLWithString:[site stringByAppendingFormat:@"/api/dogear-mac/%@",path]];
+    NSMutableURLRequest *req=[NSMutableURLRequest requestWithURL:url];
+    [req setValue:[@"Bearer " stringByAppendingString:libraryAccess] forHTTPHeaderField:@"Authorization"];
+    if (upload) {
+        req.HTTPMethod=@"POST";
+        req.HTTPBody=upload;
+        [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+        [req setValue:account forHTTPHeaderField:@"X-Dogear-Account"];
+    }
+    __block int status=-1;
+    __block NSData *answer;
+    [[client dataTaskWithRequest:req completionHandler:^(NSData *data,NSURLResponse *res,NSError *err) {
+        status=err ? 0 : (int)[(NSHTTPURLResponse *)res statusCode];
+        answer=data;
+    }] resume];
+    while (status<0) {
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.04]];
+    }
+    *code=status;
+    return status==200 ? answer : nil;
+}
+
+int de_import_book(const char *file, const char *account) {
+    @autoreleasepool {
+        if (!libraryAccess) return 401;
+        NSData *data=[NSData dataWithContentsOfFile:@(file)];
+        if (!data.length || data.length>1500000) return 413;
+        NSDictionary *book=[NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+        if (![book isKindOfClass:NSDictionary.class]) return 400;
+        int status;
+        NSData *result=transfer(@"books/import",data,@(account),&status);
+        if (!result) return status;
+        NSString *name=[[NSString alloc] initWithData:result encoding:NSUTF8StringEncoding];
+        if (![name hasPrefix:@"private-"] || name.length!=72) return 422;
+        NSString *base=[NSString stringWithFormat:@"books/%@/",name];
+        NSData *listing=transfer([base stringByAppendingString:@"chapters.json"],nil,nil,&status);
+        if (!listing) return status;
+        NSDictionary *list=[NSJSONSerialization JSONObjectWithData:listing options:0 error:NULL];
+        NSDictionary *show=[list[@"shows"] firstObject];
+        NSArray *chapters=book[@"chapters"];
+        if (![show[@"title"] isEqual:book[@"title"]] || [show[@"episodes"] count]!=chapters.count) return 422;
+        NSData *text=transfer([base stringByAppendingString:@"text.txt"],nil,nil,&status);
+        if (!text) return status;
+        NSString *expected=[[chapters valueForKey:@"text"] componentsJoinedByString:@"\f"];
+        if (![text isEqual:[expected dataUsingEncoding:NSUTF8StringEncoding]]) return 422;
+        NSData *cover=transfer([base stringByAppendingString:@"cover.jpg"],nil,nil,&status);
+        if (!cover) return status;
+        if (![[cover base64EncodedStringWithOptions:0] isEqual:book[@"cover"]]) return 422;
+        // Read the regular sync feed, just as a new device would. No writes.
+        NSString *key=[@"show:shelf:books/books.json#" stringByAppendingString:name];
+        NSNumber *since=@0;
+        for (;;) {
+            NSData *body=[NSJSONSerialization dataWithJSONObject:@{@"since":since} options:0 error:NULL];
+            NSData *sync=transfer(@"library",body,@(account),&status);
+            if (!sync) return status;
+            NSDictionary *page=[NSJSONSerialization JSONObjectWithData:sync options:0 error:NULL];
+            if (![page[@"account"] isEqual:@(account)]) return 403;
+            for (NSDictionary *entry in page[@"entries"]) {
+                if (![entry[@"key"] isEqual:key]) continue;
+                NSDictionary *value=entry[@"value"];
+                if (![value isKindOfClass:NSDictionary.class]) return 422;
+                return [value[@"title"] isEqual:book[@"title"]] ? 200 : 422;
+            }
+            if (![page[@"more"] boolValue] || [page[@"rev"] compare:since]!=NSOrderedDescending) return 404;
+            since=page[@"rev"];
+        }
     }
 }

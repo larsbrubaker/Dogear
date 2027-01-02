@@ -188,7 +188,7 @@ impl Audio {
         unsafe { de_stop() }
         *self = Self::default();
     }
-    pub fn play(&mut self, track: &Track, root: &Path, files: &Path) {
+    pub fn play(&mut self, track: &Track, root: &Path, files: &Path, private: Option<Vec<String>>) {
         self.stop();
         self.speed = track.speed;
         self.failed = true;
@@ -199,7 +199,11 @@ impl Audio {
             let Some((book, id)) = part.split_once('/') else {
                 return;
             };
-            let Some(mut reading) = Speech::new(chapter(root, book, id), voice, track.secs) else {
+            let Some(mut reading) = Speech::new(
+                private.unwrap_or_else(|| chapter(root, book, id)),
+                voice,
+                track.secs,
+            ) else {
                 return;
             };
             reading.move_to(track.start, track.cursor);
