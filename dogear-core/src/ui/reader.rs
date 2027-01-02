@@ -225,13 +225,19 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             let style = Style::new(&font, 13., theme::text_dim());
             if let Some((ch, book)) = state.book_line(state.position()) {
                 let (page, total) = page_numbers.get();
-                let pct = 100. * state.position() / state.duration().max(1.);
-                let label = if total > 0 {
-                    format!("{ch} · {pct:.0}% · p. {page}/{total}")
+                if total > 0 {
+                    let room = size.width - super::kit::width(ctx, style, &book) - 10.;
+                    super::playing::draw_chapter_progress(
+                        ctx,
+                        style,
+                        &state,
+                        &ch,
+                        &format!("p. {page}/{total}"),
+                        Rect::new(0., 28., room, 0.),
+                    );
                 } else {
-                    ch
-                };
-                draw_text(ctx, style, &label, 0., 28., Align::Left);
+                    draw_text(ctx, style, &ch, 0., 28., Align::Left);
+                }
                 draw_text(ctx, style, &book, size.width, 28., Align::Right);
             }
         })));

@@ -528,3 +528,45 @@ fn reader_cover_and_both_appearances() {
     assert_eq!(h.state.screen(), Screen::Playing);
     assert_eq!(h.state.position(), pos);
 }
+
+#[test]
+fn mini_player_book_label_stays_put_as_chapter_percent_changes() {
+    // Keep the whole book below 1% while the third chapter plays through.
+    let mut library = Library::default();
+    let mut book = show(
+        "long",
+        "Long book",
+        "Author",
+        Kind::Book,
+        &["One", "Two", "Three", "Four"],
+    );
+    for (episode, secs) in book.episodes.iter_mut().zip([10., 10., 100., 20000.]) {
+        episode.secs = secs;
+    }
+    library.add_show(book);
+    let mut h = Harness::new(SMALL, library);
+    h.state.play(&EpisodeRef::new("long", "e2"));
+    h.state.open_tab(Screen::Home);
+    h.state.audio_playing();
+    let mut suffix = None;
+    for percent in [7, 9, 10, 11, 88, 99, 100] {
+        h.state.audio_time(percent as f64, 100.);
+        assert_eq!(h.state.book_line(h.state.position()).unwrap().1, "Book <1%");
+        h.check(&format!("mini-{percent}"));
+        let pixels = h.frame();
+        let row: Vec<_> = pixels
+            .chunks_exact(320 * 4)
+            .skip(568 - 94)
+            .take(18)
+            .flat_map(|line| line[150 * 4..249 * 4].iter().copied())
+            .collect();
+        assert!(
+            row.chunks_exact(4).any(|px| px != &row[..4]),
+            "missing book label"
+        );
+        assert!(
+            suffix.get_or_insert_with(|| row.clone()) == &row,
+            "moved at {percent}%"
+        );
+    }
+}

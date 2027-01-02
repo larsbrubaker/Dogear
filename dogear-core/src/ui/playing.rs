@@ -114,6 +114,25 @@ pub fn tabs(ui: &Ui) -> Box<dyn Widget> {
     Box::new(row)
 }
 
+/// Reserve the full percentage width, so proportional digits never shift the separator.
+pub(super) fn draw_chapter_progress(
+    ctx: &mut dyn DrawCtx,
+    style: Style,
+    state: &AppState,
+    chapter: &str,
+    suffix: &str,
+    line: Rect,
+) {
+    let pct = (100. * state.position() / state.duration().max(1.)).clamp(0., 100.);
+    let offset = width(ctx, style, &format!("{chapter} · 100%")) + 8.;
+    let label = cut(ctx, style, &format!("{chapter} · {pct:.0}%"), line.width);
+    draw_text(ctx, style, &label, line.x, line.y, Align::Left);
+    if line.width > offset + 16. {
+        let text = cut(ctx, style, &format!("·  {suffix}"), line.width - offset);
+        draw_text(ctx, style, &text, line.x + offset, line.y, Align::Left);
+    }
+}
+
 /// What the player holds, above the tabs; tap it for the full player.
 pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
     let at = ui.state.current()?;
@@ -138,14 +157,14 @@ pub fn bar(ui: &Ui) -> Option<Box<dyn Widget>> {
         if draw_voice_download(ctx, &state, style, x, 23., room) {
             return;
         }
-        let second = state.readying().unwrap_or_else(|| {
-            if let Some((ch, book)) = state.book_line(state.position()) {
-                let pct = 100. * state.position() / state.duration().max(1.);
-                format!("{ch} · {pct:.0}%   ·   {book}")
-            } else {
-                cover.title.clone()
-            }
-        });
+        let second = if let Some(status) = state.readying() {
+            status
+        } else if let Some((ch, book)) = state.book_line(state.position()) {
+            draw_chapter_progress(ctx, style, &state, &ch, &book, Rect::new(x, 23., room, 0.));
+            return;
+        } else {
+            cover.title.clone()
+        };
         let text = cut(ctx, style, &second, room);
         draw_text(ctx, style, &text, x, 23.0, Align::Left);
     });
