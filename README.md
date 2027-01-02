@@ -40,11 +40,11 @@ Audible and Libby books are copy-protected, so no other player can play them.
 
 ## Reading and listening
 
-Open a built-in classic and choose **Read** to start without loading a voice. Swipe left or tap the right edge to go forward. Swipe right or tap the left edge to go back.
+Open a built-in classic and choose **Read** to start without loading a voice. Tap the center of the page to slide the controls away and fill the screen with text. Tap the center again to bring them back. Swipe left or tap the right edge to go forward. Swipe right or tap the left edge to go back.
 **Prev** and **Next** also turn pages. Use **A−** and **A+** to resize the text. The line below
 the page shows the chapter, page within the chapter and progress through the whole book.
 
-**Read along** follows the narration and highlights the current passage. **Read to me** shows
+**Read along** follows the narration and highlights only the current line. **Read to me** shows
 the cover and the full player. Switching between these two keeps the audio running or paused.
 Choosing **Read** pauses the voice. Going from **Read** to either listening mode starts at the
 saved place. Dog Ear remembers the mode and text location on this device. Passage boundaries

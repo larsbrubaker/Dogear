@@ -443,6 +443,9 @@ fn book_modes_paint_and_turn_pages() {
         h.state.audio_playing();
         h.state.narrated_time(400., 2900., Some(1.25));
         h.check("along");
+        if size == PHONE {
+            gestures::check_highlight(&mut h);
+        }
         h.state.set_book_mode(BookMode::Listen);
         h.check("listen");
     }
@@ -509,6 +512,8 @@ fn reader_cover_and_both_appearances() {
     h.frame();
     let pos = h.state.position();
     h.tap(195., 400.);
+    h.platform.now.set(NOW + 400);
+    h.frame();
     assert_eq!(h.state.position(), pos);
     h.tap(354., 400.);
     let next = h.state.position();
@@ -522,6 +527,9 @@ fn reader_cover_and_both_appearances() {
     h.frame();
     assert_eq!(h.state.position(), next);
     h.tap(37., 400.);
+    h.tap(195., 400.);
+    h.platform.now.set(NOW + 800);
+    h.frame();
     h.tap(50., 160.);
     assert_eq!(h.state.screen(), Screen::Cover);
     h.check("cover");
@@ -774,3 +782,6 @@ fn external_transcript_matches_the_episode_and_never_autoplays() {
     assert!(h.platform.take_calls().contains(&"open https://podcasts.whipscribe.com/the-ai-daily-brief-artificial-intelligence-news-and-analysis/15-ai-ideas-that-will-define-2027".into()));
     assert!(h.platform.last_track().is_none());
 }
+
+#[path = "ui/gestures.rs"]
+mod gestures;

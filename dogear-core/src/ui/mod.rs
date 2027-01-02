@@ -13,6 +13,7 @@ pub mod lists;
 pub mod playing;
 pub mod playlists;
 mod reader;
+mod reading_layout;
 pub mod rows;
 
 use std::cell::{Cell, RefCell};
@@ -32,6 +33,7 @@ const CONTENT_WIDTH: f64 = 720.0;
 #[derive(Clone)]
 pub struct Ui {
     pub state: AppState,
+    reading: Rc<reading_layout::Reading>,
     pub fonts: Fonts,
     scrolls: Rc<RefCell<HashMap<String, Rc<Cell<f64>>>>>,
     /// The words in Add's box.
@@ -72,6 +74,9 @@ impl Ui {
 
 fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
     let screen = ui.state.screen();
+    if screen != Screen::Playing || ui.state.book_mode() != crate::state::BookMode::Read {
+        ui.reading.reset();
+    }
     if screen == Screen::Cover {
         return book_edge::cover_page(ui, size);
     }
@@ -106,6 +111,7 @@ pub fn build_root(state: &AppState, fonts: &Fonts) -> Box<dyn Widget> {
     let ui = Ui {
         state: state.clone(),
         fonts: fonts.clone(),
+        reading: Rc::default(),
         scrolls: Rc::default(),
         words: Rc::default(),
         books: Rc::default(),

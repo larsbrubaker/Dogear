@@ -308,6 +308,7 @@ pub struct Painted {
     height: f64,
     draw: Paint,
     swipe: Option<Box<dyn Fn(bool)>>,
+    center: Option<Box<dyn Fn()>>,
     pressed: Option<(f64, f64)>,
 }
 
@@ -321,10 +322,16 @@ impl Painted {
             height,
             draw: Box::new(draw),
             swipe: None,
+            center: None,
             pressed: None,
         }
     }
-    pub fn with_swipe(mut self, turn: impl Fn(bool) + 'static) -> Self {
+    pub fn with_swipe(
+        mut self,
+        center: impl Fn() + 'static,
+        turn: impl Fn(bool) + 'static,
+    ) -> Self {
+        self.center = Some(Box::new(center));
         self.swipe = Some(Box::new(turn));
         self
     }
@@ -352,13 +359,17 @@ impl Widget for Painted {
             return EventResult::Ignored;
         };
         match event {
-            Event::MouseDown {
-                button: MouseButton::Left,
-                pos,
-                ..
-            } => self.pressed = Some((pos.x, pos.y)),
+            // AGG offers a finger drag as a middle-button pan. Claim it here
+            // because the fallback left drag ends in capture loss on lift.
+            Event::MouseDown { button, pos, .. }
+                if *button == MouseButton::Left
+                    || (*button == MouseButton::Middle
+                        && agg_gui::touch_pan_travel().is_some()) =>
+            {
+                self.pressed = Some((pos.x, pos.y))
+            }
             Event::MouseUp {
-                button: MouseButton::Left,
+                button: button @ (MouseButton::Left | MouseButton::Middle),
                 pos,
                 ..
             } => {
@@ -366,14 +377,20 @@ impl Widget for Painted {
                     let dx = pos.x - x;
                     if dx.abs() > 44. && dx.abs() > (pos.y - y).abs() * 1.5 {
                         turn(dx < 0.);
-                    } else if dx.hypot(pos.y - y) <= 10. {
-                        // The central half is inert. Require both ends of a tap in
+                    } else if *button == MouseButton::Left && dx.hypot(pos.y - y) <= 10. {
+                        // Require both ends of a tap in
                         // the same zone so a short drag never counts as a turn.
                         let edge = self.bounds.width / 4.;
                         if x < edge && pos.x < edge {
                             turn(false)
                         } else if x > 3. * edge && pos.x > 3. * edge {
                             turn(true)
+                        } else if (edge..=3. * edge).contains(&x)
+                            && (edge..=3. * edge).contains(&pos.x)
+                        {
+                            if let Some(center) = &self.center {
+                                center();
+                            }
                         }
                     }
                 }

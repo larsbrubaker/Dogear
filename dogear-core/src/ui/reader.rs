@@ -100,6 +100,13 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
     let measured = Cell::new((0., None));
     let text = state.passages();
     let failed = text.as_ref().is_some_and(|v| v.is_empty());
+    if failed {
+        ui.reading.reset();
+    }
+    let reading = ui.reading.clone();
+    reading.prepare(&state, size);
+    let full = size.height;
+    let silent = !along && !failed;
     let body = Painted::new(height, move |ctx, size| {
         let style = Style::new(&font, pt, theme::text());
         let preview = browse.borrow();
@@ -121,9 +128,15 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             );
             return;
         };
-        let key = (size.width, peek.map(|p| p.section));
+        let side = if silent {
+            super::reading_layout::inset(size.width)
+        } else {
+            0.
+        };
+        let width = size.width - 2. * side;
+        let key = (width, peek.map(|p| p.section));
         if measured.replace(key) != key {
-            lines.replace(typeset(ctx, style, text, size.width - 24.));
+            lines.replace(typeset(ctx, style, text, width - 24.));
         }
         let lines = lines.borrow();
         let cursor = peek
@@ -133,20 +146,72 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             .partition_point(|l| l.start <= cursor)
             .saturating_sub(1);
         let step = pt * 1.52;
-        let count = ((height - 10.) / step).floor().max(1.) as usize;
-        let first = current / count * count;
-        numbers.set((first / count + 1, lines.len().div_ceil(count)));
+        let rows = |h: f64| ((h - 10.) / step).floor().max(1.) as usize;
+        let normal = rows(height);
+        let expanded = rows(full - 24.);
+        let count = if silent && reading.expanded.get() {
+            expanded
+        } else {
+            normal
+        };
+        // Align page boundaries with the line that was at the top before the tap.
+        let offset = if silent {
+            reading.anchor.get() % count
+        } else {
+            0
+        };
+        let first = current.saturating_sub((current + count - offset) % count);
+        let end = if current < offset {
+            offset
+        } else {
+            first + count
+        };
+        if silent && peek.is_none() {
+            reading.first.set(first);
+        }
+        // The footer only describes the page with controls visible.
+        let leading = if silent {
+            reading.anchor.get() % normal
+        } else {
+            0
+        };
+        let total = lines.len().saturating_sub(leading).div_ceil(normal) + usize::from(leading > 0);
+        numbers.set((first.div_ceil(normal) + 1, total));
         next.set((
-            first.checked_sub(count).map(|n| lines[n].start),
-            lines.get(first + count).map(|l| l.start),
+            (first > 0).then(|| lines[first.saturating_sub(count)].start),
+            lines.get(end).map(|l| l.start),
         ));
-        for (n, line) in lines.iter().skip(first).take(count).enumerate() {
-            let y = height - 5. - step * (n as f64 + 0.5);
-            let active = (along || peek.is_some()) && line.start.floor() == cursor.floor();
-            if first + n == current && cursor > 0. {
+        let fraction = if silent {
+            ((size.height - height) / (full - height).max(1.)).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let top = size.height - 5. - 12. * fraction;
+        // At the start of a chapter the page before the anchor may be shorter.
+        let visible_rows = |rows: usize| {
+            if silent && current < reading.anchor.get() % rows {
+                reading.anchor.get() % rows
+            } else {
+                rows
+            }
+        };
+        let short = visible_rows(normal) as f64;
+        let tall = visible_rows(expanded) as f64;
+        let depth = step * (short + fraction * (tall - short));
+        ctx.save();
+        ctx.clip_rect(0., top - depth, size.width, depth);
+        for (n, line) in lines
+            .iter()
+            .skip(first)
+            .take((depth / step).ceil() as usize)
+            .enumerate()
+        {
+            let y = top - step * (n as f64 + 0.5);
+            let active = (along || peek.is_some()) && first + n == current;
+            if !active && first + n == current && cursor > 0. {
                 fill_round(
                     ctx,
-                    Rect::new(0., y - step * 0.37, 3., step * 0.74),
+                    Rect::new(side, y - step * 0.37, 3., step * 0.74),
                     1.5,
                     theme::accent(),
                 );
@@ -173,11 +238,12 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
                 ctx,
                 Style::new(&font, pt, ink),
                 &line.words,
-                8. + indent,
+                side + 8. + indent,
                 y,
                 Align::Left,
             );
         }
+        ctx.restore();
     });
     let state_for_turn = ui.state.clone();
     let turn = Rc::new(move |forward: bool| {
@@ -191,24 +257,26 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             state_for_turn.adjacent_chapter(forward);
         }
     });
-    if failed {
+    let body: Box<dyn Widget> = if failed {
         let state = ui.state.clone();
-        column = column.add(Box::new(tappable(
-            body,
-            0.,
-            "Retry loading book",
-            move || state.retry_text(),
-        )));
+        Box::new(tappable(body, 0., "Retry loading book", move || {
+            state.retry_text()
+        }))
     } else if along {
-        column = column.add(Box::new(body));
+        Box::new(body)
     } else {
         let swipe = turn.clone();
-        column = column.add(Box::new(body.with_swipe(move |forward| swipe(forward))));
-    }
+        let reading = ui.reading.clone();
+        let clock = ui.state.clone();
+        Box::new(body.with_swipe(
+            move || reading.toggle(clock.now_ms()),
+            move |forward| swipe(forward),
+        ))
+    };
     let state = &ui.state;
     let fonts = &ui.fonts;
-    if along {
-        column = column.add(Box::new(SeekBar::new(state, fonts)));
+    let page = if along {
+        column = column.add(body).add(Box::new(SeekBar::new(state, fonts)));
         let row = FlexRow::new()
             .with_fit_width(true)
             .with_h_anchor(HAnchor::CENTER)
@@ -217,11 +285,11 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
             .add(Box::new(skip_button(state, fonts, 48., false)))
             .add(Box::new(play_button(state, fonts, 60.)))
             .add(Box::new(skip_button(state, fonts, 48., true)));
-        column = column.add(Box::new(row));
+        ui.page("read-along", size.width, column.add(Box::new(row)))
     } else {
         let state = state.clone();
         let font = fonts.ui.clone();
-        column = column.add(Box::new(Painted::new(56., move |ctx, size| {
+        let footer = FlexColumn::new().add(Box::new(Painted::new(56., move |ctx, size| {
             let style = Style::new(&font, 13., theme::text_dim());
             if let Some((ch, book)) = state.book_line(state.position()) {
                 let (page, total) = page_numbers.get();
@@ -261,13 +329,8 @@ pub fn page(ui: &Ui, size: Size, cover: Cover, mut column: FlexColumn) -> Box<dy
                 weight,
             );
         }
-        column = column.add(Box::new(row));
-    }
-    let page = ui.page(
-        if along { "read-along" } else { "read" },
-        size.width,
-        column,
-    );
+        super::reading_layout::build(ui, size, column, body, footer.add(Box::new(row)))
+    };
     Box::new(
         FlexColumn::new()
             .with_h_anchor(HAnchor::STRETCH)
