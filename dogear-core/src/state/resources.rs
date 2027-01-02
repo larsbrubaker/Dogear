@@ -10,7 +10,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 #[derive(Default)]
 pub(super) struct Cache {
     // Keep only the last feed, so browsing a large library doesn't retain all its HTML.
-    feed: RefCell<(String, HashMap<String, Resources>)>,
+    feed: RefCell<(String, HashMap<String, Rc<Resources>>)>,
     publisher: RefCell<HashMap<EpisodeRef, String>>,
     reading: RefCell<Option<(String, Option<Rc<str>>)>>,
 }
@@ -84,8 +84,33 @@ impl AppState {
     pub(super) fn read_resources(&self, id: &str, text: Option<&str>) -> Option<Show> {
         let mut entries = HashMap::new();
         let show = feed::read(text?, id, self.now_ms(), |key, data| {
-            entries.insert(key.to_owned(), data);
+            entries.insert(key.to_owned(), Rc::new(data));
         })?;
+        // Apple and the RSS host sometimes assign different GUIDs to the same audio.
+        // Alias only the notes, leaving the library, queue and playback IDs alone.
+        let library = self.library();
+        if let Some(listing) = library
+            .show(id)
+            .filter(|s| matches!(s.source, Source::Apple { .. }))
+        {
+            let mut by_media = HashMap::new();
+            for ep in &show.episodes {
+                by_media
+                    .entry(&ep.media)
+                    .and_modify(|unique| *unique = None)
+                    .or_insert(Some(&ep.id));
+            }
+            for ep in &listing.episodes {
+                if entries.contains_key(&ep.id) {
+                    continue;
+                }
+                if let Some(Some(key)) = by_media.get(&ep.media) {
+                    if let Some(data) = entries.get(*key).cloned() {
+                        entries.insert(ep.id.clone(), data);
+                    }
+                }
+            }
+        }
         if !matches!(self.screen(),Screen::Details(ref at) if at.show!=id) {
             self.0.resources.feed.replace((id.to_owned(), entries));
         }
@@ -100,7 +125,7 @@ impl AppState {
         let cache = self.0.resources.feed.borrow();
         let empty = Resources::default();
         let data = if cache.0 == at.show {
-            cache.1.get(&at.episode)
+            cache.1.get(&at.episode).map(Rc::as_ref)
         } else {
             None
         }
@@ -116,6 +141,11 @@ impl AppState {
                     url: url.clone(),
                     inline: false,
                 })
+        });
+        let transcript = transcript.or_else(|| {
+            let library = self.library();
+            let (_, episode) = library.find(at)?;
+            whipscribe(at, episode)
         });
         let page = notes::web(&data.page)
             .filter(|u| u.path() != "/" && transcript.as_ref().is_none_or(|t| t.url != u.as_str()))
@@ -193,4 +223,22 @@ fn slug(title: &str) -> String {
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join("-")
+}
+
+// Verified public transcript links. Match the show, publication day and title offline.
+// Never send listening history to a third-party directory to probe for a transcript.
+fn whipscribe(at: &EpisodeRef, episode: &crate::model::Episode) -> Option<Transcript> {
+    if at.show.trim_end_matches('/') != "https://anchor.fm/s/f7cac464/podcast/rss" {
+        return None;
+    }
+    let title = slug(&episode.title.replace('.', ""));
+    let path = include_str!("ai_daily_brief_transcripts.txt")
+        .lines()
+        .find_map(|line| {
+            let (date, slug) = line.split_once(' ')?;
+            let day = crate::dates::parse_iso(&format!("{date}T00:00:00Z"))?;
+            (slug == title && (day..day + 86_400_000).contains(&episode.published_ms))
+                .then_some(slug)
+        })?;
+    Some(Transcript{url:format!("https://podcasts.whipscribe.com/the-ai-daily-brief-artificial-intelligence-news-and-analysis/{path}"),inline:false})
 }

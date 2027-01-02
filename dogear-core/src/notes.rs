@@ -3,7 +3,7 @@ use quick_xml::{escape::unescape, events::Event, Reader, XmlVersion};
 use url::Url;
 
 pub fn web(value: &str) -> Option<Url> {
-    let url = Url::parse(value.trim()).ok()?;
+    let url = Url::parse(value.trim_matches(|c: char| c.is_whitespace() || padding(c))).ok()?;
     (matches!(url.scheme(), "https" | "http")
         && url.has_host()
         && url.username().is_empty()
@@ -81,22 +81,52 @@ fn link(label: &str, url: &Url) -> String {
     format!("[{}]({})", escape(label), dest)
 }
 
+// Podcast directories sometimes leave hundreds of invisible word joiners around a URL.
+pub(crate) fn padding(c: char) -> bool {
+    matches!(c, '\u{2060}' | '\u{200b}' | '\u{feff}')
+}
+
+fn starts(text: &str, prefix: &str) -> bool {
+    text.get(..prefix.len())
+        .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+}
+
 fn bare(text: &str) -> String {
     let mut out = String::new();
     for token in text.split_inclusive(char::is_whitespace) {
-        let trimmed = token.trim_start_matches(['(', '[', '“', '"', '\'']);
-        let address = trimmed
+        let start = token.char_indices().find_map(|(i, _)| {
+            let boundary = i == 0 || token[..i].ends_with(|prev: char| !prev.is_alphanumeric());
+            (boundary
+                && ["https://", "http://", "www."]
+                    .iter()
+                    .any(|prefix| starts(&token[i..], prefix)))
+            .then_some(i)
+        });
+        let Some(start) = start else {
+            out.push_str(&escape(token));
+            continue;
+        };
+        let trimmed = &token[start..];
+        let mut address = trimmed
             .trim_end()
-            .trim_end_matches(['.', ',', '!', '?', ':', ';', ')', ']', '”', '"', '\'']);
-        let target = if address.starts_with("www.") {
+            .trim_end_matches(['.', ',', '!', '?', ':', ';', '”', '’', '"', '\'']);
+        for (left, right) in [('(', ')'), ('[', ']')] {
+            if address.ends_with(right) {
+                let extra = address
+                    .matches(right)
+                    .count()
+                    .saturating_sub(address.matches(left).count());
+                let trailing = address.len() - address.trim_end_matches(right).len();
+                address = &address[..address.len() - extra.min(trailing)];
+            }
+        }
+        let target = if starts(address, "www.") {
             web(&format!("https://{address}"))
-        } else if address.contains("://") {
-            web(address)
         } else {
-            None
+            web(address)
         };
         if let Some(url) = target {
-            out.push_str(&escape(&token[..token.len() - trimmed.len()]));
+            out.push_str(&escape(&token[..start]));
             out.push_str(&link(address, &url));
             out.push_str(&escape(&trimmed[address.len()..]));
         } else {
@@ -113,12 +143,10 @@ pub fn render(resources: &Resources, fallback: &str) -> (String, Option<Transcri
     let mut out = String::new();
     let mut anchor: Option<(Url, String)> = None;
     let mut hidden = false;
-    let raw = if resources.html.is_empty() {
-        fallback
-    } else {
-        &resources.html
-    };
-    let mut parts = raw.split('<');
+    if resources.html.is_empty() {
+        return (bare(&fallback.replace(padding, "")), transcript);
+    }
+    let mut parts = resources.html.split('<');
     out.push_str(&bare(&decode(parts.next().unwrap_or_default())));
     for part in parts {
         let Some((tag, rest)) = part.split_once('>') else {
@@ -183,8 +211,8 @@ pub fn render(resources: &Resources, fallback: &str) -> (String, Option<Transcri
 
 fn decode(s: &str) -> String {
     unescape(s)
-        .map(|v| v.into_owned())
-        .unwrap_or_else(|_| s.to_owned())
+        .unwrap_or(std::borrow::Cow::Borrowed(s))
+        .replace(padding, "")
 }
 
 pub fn readable(raw: &str) -> Option<String> {

@@ -336,6 +336,7 @@ pub(crate) fn plain_notes(raw: &str) -> String {
     let words = quick_xml::escape::unescape(&out).unwrap_or(std::borrow::Cow::Borrowed(&out));
     // Directories sometimes flatten list items into nonbreaking spaces.
     words
+        .replace(crate::notes::padding, "")
         .replace(".\u{a0}", ".\n")
         .lines()
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))

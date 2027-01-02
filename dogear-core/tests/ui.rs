@@ -653,6 +653,8 @@ fn open_publisher_links_and_transcript_from_directory_episode() {
     let mut lib = sample();
     let mut pod = show(id, "Talks", "A", Kind::Podcast, &["A conversation"]);
     pod.episodes[0].notes = Some("A guest".into());
+    // Apple can use a different GUID for the identical audio enclosure.
+    pod.episodes[0].media = "https://example.org/audio.mp3".into();
     pod.source = Source::Apple { id: 55 };
     lib.add_show(pod);
     let mut h = Harness::new(PHONE, lib);
@@ -660,7 +662,7 @@ fn open_publisher_links_and_transcript_from_directory_episode() {
     h.state.open(Screen::Details(at.clone()));
     let (ticket, url) = h.platform.fetches.take().pop().unwrap();
     assert_eq!(url, id);
-    h.state.fetched(ticket,Fetched::Text(r#"<rss><channel><item><guid>e0</guid><title>Talk</title>
+    h.state.fetched(ticket,Fetched::Text(r#"<rss><channel><item><guid>publisher-guid</guid><title>Talk</title>
       <description><![CDATA[<p><a href="https://guest.example.org/">Guest website</a> and notes</p>]]></description>
       <podcast:transcript url="https://example.org/words.vtt" type="text/vtt"/>
       <enclosure url="https://example.org/audio.mp3"/></item></channel></rss>"#.into()));
@@ -726,4 +728,49 @@ fn publisher_transcript_requires_a_matching_page() {
         assert_eq!(opened, title != "Other");
         h.state.back();
     }
+}
+
+#[test]
+fn directory_url_is_tappable_before_and_without_rss() {
+    let id = "https://example.org/feed";
+    let mut pod = show(id, "News", "A", Kind::Podcast, &["Ideas"]);
+    pod.source = Source::Apple { id: 55 };
+    let url = "https://open.spotify.com/episode/1ECq9QWjnzzGurICB7tuST";
+    let pad = "\u{2060}".repeat(4);
+    pod.episodes[0].notes = Some(format!("Spotify: {pad}{url}{pad}"));
+    let mut lib = Library::default();
+    lib.add_show(pod);
+    let mut h = Harness::new(PHONE, lib);
+    h.state.open(Screen::Details(EpisodeRef::new(id, "e0")));
+    let (ticket, _) = h.platform.fetches.take().pop().unwrap();
+    h.check("url-before");
+    h.tap(149., 392.);
+    assert!(h.platform.take_calls().contains(&format!("open {url}")));
+    h.state.fetched(ticket, Fetched::Failed);
+    h.check("url-after");
+    h.tap(68., 418.);
+    assert!(h.platform.take_calls().contains(&format!("open {url}")));
+    assert!(h.platform.last_track().is_none());
+}
+
+#[test]
+fn external_transcript_matches_the_episode_and_never_autoplays() {
+    let id = "https://anchor.fm/s/f7cac464/podcast/rss";
+    let mut pod = show(
+        id,
+        "The AI Daily Brief",
+        "A",
+        Kind::Podcast,
+        &["15 AI Ideas That Will Define 2027"],
+    );
+    pod.episodes[0].published_ms = dogear_core::dates::parse_iso("2026-12-31T17:00:00Z").unwrap();
+    pod.episodes[0].notes = Some("Episode summary".into());
+    let mut lib = Library::default();
+    lib.add_show(pod);
+    let mut h = Harness::new(PHONE, lib);
+    h.state.open(Screen::Details(EpisodeRef::new(id, "e0")));
+    h.frame();
+    h.tap(130., 328.);
+    assert!(h.platform.take_calls().contains(&"open https://podcasts.whipscribe.com/the-ai-daily-brief-artificial-intelligence-news-and-analysis/15-ai-ideas-that-will-define-2027".into()));
+    assert!(h.platform.last_track().is_none());
 }

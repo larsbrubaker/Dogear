@@ -82,6 +82,8 @@ pub fn page(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
         let (s, target) = (state.clone(), at.clone());
         let label = if source.inline {
             "Read transcript"
+        } else if source.url.starts_with("https://podcasts.whipscribe.com/") {
+            "Read transcript on Whipscribe ›"
         } else {
             "Read transcript on website ›"
         };
@@ -108,6 +110,7 @@ pub fn page(ui: &Ui, at: &EpisodeRef, width: f64) -> Box<dyn Widget> {
                 column = column.add(Box::new(
                     agg_gui::MarkdownView::new(paragraph, fonts.ui.clone())
                         .with_font_size(17.)
+                        .with_break_long_words(true)
                         .with_padding(0.)
                         .with_h_anchor(HAnchor::STRETCH)
                         .with_margin(BELOW)
