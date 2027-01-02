@@ -133,6 +133,7 @@ impl Device {
 
 pub fn show(id: &str, kind: Kind) -> Show {
     let episode = |i: i64| Episode {
+        notes: None,
         id: format!("e{i}"),
         title: format!("{id} {i}"),
         media: format!("https://e.com/{id}/{i}.mp3"),

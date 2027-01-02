@@ -130,6 +130,13 @@ pub fn podcast_episodes(json: &str) -> Option<Vec<Episode>> {
             let media = text(r, "episodeUrl");
             let guid = text(r, "episodeGuid");
             (!media.is_empty()).then(|| Episode {
+                notes: Some(crate::feed::plain_notes(
+                    r["description"]
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .or_else(|| r["shortDescription"].as_str())
+                        .unwrap_or_default(),
+                )),
                 id: if guid.is_empty() { media.clone() } else { guid },
                 title: text(r, "trackName"),
                 media,
@@ -255,6 +262,7 @@ pub fn book_chapters(json: &str, id: &str) -> Option<Vec<Episode>> {
         let title = text(f, "title");
         let path = name.split('/').map(encode).collect::<Vec<_>>().join("/");
         Episode {
+            notes: None,
             media: format!("https://archive.org/download/{}/{path}", encode(id)),
             title: if title.is_empty() {
                 name.clone()

@@ -350,7 +350,11 @@ impl Library {
         };
         if !progress.done {
             let found = self.find(&EpisodeRef::new(show, episode));
-            value.episode = found.map(|(_, episode)| episode.clone());
+            value.episode = found.map(|(_, episode)| {
+                let mut metadata = episode.clone();
+                metadata.notes = None;
+                metadata
+            });
             if json!(value).to_string().len() > MAX_VALUE {
                 value.episode = None;
             }

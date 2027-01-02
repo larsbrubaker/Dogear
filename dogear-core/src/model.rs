@@ -56,6 +56,9 @@ pub enum Source {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Episode {
+    /// None on older libraries or when these notes didn't fit the local cache.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
     /// Unique within its show, and the same on every device.
     pub id: String,
     pub title: String,
@@ -328,7 +331,16 @@ impl Library {
         let mut shows = std::mem::take(&mut self.shows);
         for show in shows.iter_mut().filter(|s| s.kind == Kind::Podcast) {
             let mut index = 0;
-            show.episodes.retain(|e| {
+            // Keep recent notes handy without filling browser storage with entire feeds.
+            let mut remaining = 8192usize;
+            show.episodes.retain_mut(|e| {
+                if let Some(notes) = &e.notes {
+                    if notes.len() > remaining {
+                        e.notes = None;
+                    } else {
+                        remaining -= notes.len();
+                    }
+                }
                 index += 1;
                 index <= SAVED_EPISODES || self.is_kept(&show.id, e)
             });
@@ -378,6 +390,7 @@ mod tests {
             voice: String::new(),
             episodes: (0..episodes)
                 .map(|i| Episode {
+                    notes: None,
                     id: format!("e{i}"),
                     title: format!("Episode {i}"),
                     media: format!("https://example.com/{i}.mp3"),

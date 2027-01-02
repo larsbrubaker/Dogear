@@ -7,6 +7,7 @@
 //! - [`playing`]: the full player, and the bar and tabs under every other screen.
 
 mod book_edge;
+mod details;
 pub mod kit;
 pub mod lists;
 pub mod playing;
@@ -78,6 +79,7 @@ fn build_screen(ui: &Ui, size: Size) -> Box<dyn Widget> {
         return playing::build(ui, size);
     }
     let page = match &screen {
+        Screen::Details(at) => details::page(ui, at, size.width),
         Screen::Library => lists::library(ui, size.width),
         Screen::Add => lists::add(ui, size.width),
         Screen::Show(id) => lists::show(ui, id, size.width),

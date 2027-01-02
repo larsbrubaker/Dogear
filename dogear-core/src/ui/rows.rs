@@ -248,28 +248,37 @@ pub enum Buttons {
     Song,
 }
 
-/// An episode outside its show's page: the card opens that page, with every chapter and who reads
-/// it, and the round button plays.
-fn linked_card(ui: &Ui, at: &EpisodeRef) -> Option<FlexRow> {
+/// Keep opening podcast notes or a book separate from starting playback.
+fn linked_card(ui: &Ui, at: &EpisodeRef, with_show: bool) -> Option<FlexRow> {
     let (detail, part, quiet) = standing(ui, at);
     let library = ui.state.library();
     let (show, episode) = library.find(at)?;
     let on = library.current.as_ref() == Some(at);
     let playing = on && ui.state.is_playing();
     let mut card = Card::new(&episode.title, detail);
-    if !card.detail.is_empty() {
-        card.detail.push_str(" \u{b7} ");
+    if with_show {
+        if !card.detail.is_empty() {
+            card.detail.push_str(" \u{b7} ");
+        }
+        card.detail.push_str(&show.title);
+        card.cover = Some(Cover::of(show));
     }
-    card.detail.push_str(&show.title);
-    card.cover = Some(Cover::of(show));
     (card.part, card.quiet, card.lit) = (part, quiet, playing);
-    let (state, id) = (ui.state.clone(), show.id.clone());
-    let open = tappable(
-        card.draw(ui),
-        16.0,
-        &format!("Open {}", show.title),
-        move || state.open(Screen::Show(id.clone())),
-    );
+    let state = ui.state.clone();
+    let (destination, name) = if show.kind == Kind::Podcast {
+        (
+            Screen::Details(at.clone()),
+            format!("Episode details for {}", episode.title),
+        )
+    } else {
+        (
+            Screen::Show(show.id.clone()),
+            format!("Open {}", show.title),
+        )
+    };
+    let open = tappable(card.draw(ui), 16.0, &name, move || {
+        state.open(destination.clone())
+    });
     let (state, to) = (ui.state.clone(), at.clone());
     let (icon, name) = if playing {
         (fa::PAUSE, "Pause")
@@ -299,23 +308,24 @@ fn linked_card(ui: &Ui, at: &EpisodeRef) -> Option<FlexRow> {
     )
 }
 
-/// An episode's card with its buttons. `with_show` names its show, and leads there.
+/// An episode's card with its buttons. `with_show` adds the show title and artwork.
 pub fn episode_row(
     ui: &Ui,
     at: &EpisodeRef,
     with_show: bool,
     buttons: Buttons,
 ) -> Option<Box<dyn Widget>> {
-    let mut row = if with_show {
-        linked_card(ui, at)?
+    let library = ui.state.library();
+    let (show, episode) = library.find(at)?;
+    let mut row = if with_show || show.kind == Kind::Podcast {
+        linked_card(ui, at, with_show)?
     } else {
         FlexRow::new()
             .with_h_anchor(HAnchor::STRETCH)
             .with_gap(0.0)
             .add_flex(episode_card(ui, at, false, ROW)?, 1.0)
     };
-    let library = ui.state.library();
-    let title = library.find(at).map(|(_, e)| e.title.clone())?;
+    let title = &episode.title;
     let color = |on: bool| {
         if on {
             theme::accent()

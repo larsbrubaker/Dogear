@@ -367,6 +367,7 @@ impl AppState {
             speed: 1.0,
             voice: String::new(),
             episodes: vec![Episode {
+                notes: None,
                 id: "file".into(),
                 title,
                 media: url.into(),
@@ -393,6 +394,7 @@ impl AppState {
         let episodes = files
             .iter()
             .map(|f| Episode {
+                notes: None,
                 id: f.key.clone(),
                 title: stem(&f.name).into(),
                 media: format!("file:{}", f.key),

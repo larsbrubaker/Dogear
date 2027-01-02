@@ -1,6 +1,6 @@
 //! Reading a podcast feed (RSS 2.0 with Apple's `itunes:` tags).
 
-use quick_xml::escape::resolve_predefined_entity;
+use quick_xml::escape::resolve_xml_entity;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
@@ -19,6 +19,7 @@ fn attribute(tag: &BytesStart, name: &str) -> Option<String> {
 
 #[derive(Default)]
 struct Item {
+    notes: String,
     title: String,
     guid: String,
     media: String,
@@ -78,7 +79,7 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
             Event::CData(words) => text.push_str(&words),
             Event::GeneralRef(code) => match (code.resolve_char_ref(), &*code) {
                 (Ok(Some(letter)), _) => text.push(letter),
-                (_, name) => match resolve_predefined_entity(name) {
+                (_, name) => match resolve_xml_entity(name) {
                     Some(letter) => text.push_str(letter),
                     // HTML's own, which feeds use though XML doesn't know them.
                     None if name == "nbsp" => text.push(' '),
@@ -104,6 +105,12 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
                         "title" => item.title = words,
                         "itunes:title" if item.title.is_empty() => item.title = words,
                         "guid" => item.guid = words,
+                        "description" | "content:encoded" | "itunes:summary" => {
+                            let notes = plain_notes(&words);
+                            if notes.len() > item.notes.len() {
+                                item.notes = notes;
+                            }
+                        }
                         "pubDate" => item.published_ms = parse_rfc2822(&words).unwrap_or(0),
                         "itunes:duration" => item.secs = parse_length(&words),
                         "itunes:episode" => item.number = words.parse().ok(),
@@ -148,6 +155,11 @@ pub fn parse(xml: &str, address: &str, now_ms: i64) -> Option<Show> {
         }
     }
     show.episodes = items.into_iter().map(episode).collect();
+    if show.kind != Kind::Podcast {
+        for episode in &mut show.episodes {
+            episode.notes = None;
+        }
+    }
     Some(show)
 }
 
@@ -171,6 +183,7 @@ fn open(name: &str, tag: &BytesStart, show: &mut Show, item: Option<&mut Item>) 
 
 fn episode(item: Item) -> Episode {
     Episode {
+        notes: Some(item.notes),
         id: if item.guid.is_empty() {
             item.media.clone()
         } else {
@@ -262,4 +275,56 @@ mod tests {
             assert!(parse(text, "https://e.com", 0).is_none(), "{text}");
         }
     }
+}
+
+/// Feed descriptions are often HTML fragments. Render only words, never embedded media.
+pub(crate) fn plain_notes(raw: &str) -> String {
+    let mut out = String::new();
+    let mut parts = raw.split('<');
+    out.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        let Some((tag, rest)) = part.split_once('>') else {
+            out.push('<');
+            out.push_str(part);
+            continue;
+        };
+        let tag = tag
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches('/')
+            .to_ascii_lowercase();
+        match tag.as_str() {
+            "li" => out.push_str("\n• "),
+            "br" | "p" | "/p" | "div" | "/div" | "/li" | "h2" | "/h2" => out.push('\n'),
+            _ => {}
+        }
+        out.push_str(rest);
+    }
+    let words = quick_xml::escape::unescape(&out).unwrap_or(std::borrow::Cow::Borrowed(&out));
+    // Directories sometimes flatten list items into nonbreaking spaces.
+    words
+        .replace(".\u{a0}", ".\n")
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+        .chars()
+        .take(16000)
+        .collect()
+}
+
+#[test]
+fn podcast_notes_keep_paragraphs_and_readable_link_text() {
+    let rss = r#"<rss><channel><item><title>Listening</title><pubDate>Tue, 03 Jun 2008 11:05:30 GMT</pubDate>
+    <description><![CDATA[<p>A &amp; B&nbsp;</p><ul><li>See <a href="https://example.org">source</a></li></ul>]]></description>
+    <enclosure url="https://example.org/a.mp3"/></item></channel></rss>"#;
+    let show = parse(rss, "https://example.org/feed", 0).unwrap();
+    assert_eq!(
+        show.episodes[0].notes.as_deref(),
+        Some("A & B\n• See source")
+    );
+    let items = crate::directory::podcast_episodes(r#"{"results":[{"wrapperType":"podcastEpisode","episodeUrl":"https://example.org/audio","description":"One\nTwo","shortDescription":"One"}]}"#).unwrap();
+    assert_eq!(items[0].notes.as_deref(), Some("One\nTwo"));
 }

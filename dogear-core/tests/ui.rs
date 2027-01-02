@@ -28,6 +28,7 @@ fn show(id: &str, title: &str, author: &str, kind: Kind, episodes: &[&str]) -> S
             .iter()
             .enumerate()
             .map(|(i, title)| Episode {
+                notes: None,
                 id: format!("e{i}"),
                 title: (*title).into(),
                 media: format!("https://e.com/{id}/{i}.mp3"),
@@ -586,4 +587,60 @@ fn standalone_site_links_to_the_catalog_from_each_main_tab() {
             assert!(h.platform.calls.take().iter().any(|c| c == "open catalog"));
         }
     }
+}
+
+#[test]
+fn podcast_cards_open_notes_without_starting_playback() {
+    let mut lib = sample();
+    lib.show_mut("sea").unwrap().episodes[0].notes =
+        Some("An interview about forecasting the tides.\nSources and further reading".into());
+    let mut h = Harness::new(PHONE, lib);
+    h.state.open(Screen::Show("sea".into()));
+    h.check("podcast-list");
+    let at = EpisodeRef::new("sea", "e0");
+    h.tap(100., 320.);
+    assert_eq!(h.state.screen(), Screen::Details(at.clone()));
+    h.check("details");
+    assert!(h.platform.last_track().is_none());
+    h.tap(42., 42.);
+    assert_eq!(h.state.screen(), Screen::Show("sea".into()));
+    h.tap(262., 320.);
+    assert!(h.platform.last_track().is_some());
+    h.state.open(Screen::Playing);
+    h.check("podcast-player");
+    h.tap(150., 788.);
+    assert_eq!(h.state.screen(), Screen::Details(at.clone()));
+    assert!(h.state.is_playing());
+    h.tap(154., 112.);
+    assert_eq!(h.state.screen(), Screen::Show("sea".into()));
+    h.tap(100., 408.);
+    assert_eq!(
+        h.state.screen(),
+        Screen::Details(EpisodeRef::new("sea", "e1"))
+    );
+    assert_eq!(h.state.current(), Some(at));
+    assert!(h.state.is_playing());
+}
+
+#[test]
+fn opening_a_saved_podcast_without_notes_fetches_only_metadata() {
+    let mut library = sample();
+    library.show_mut("sea").unwrap().source = Source::Apple { id: 42 };
+    let mut h = Harness::new(SMALL, library);
+    h.platform.fetches.take();
+    h.tap(80., 125.);
+    let at = EpisodeRef::new("sea", "e0");
+    assert_eq!(h.state.screen(), Screen::Details(at.clone()));
+    let requests = h.platform.fetches.take();
+    assert_eq!(requests.len(), 1);
+    let (ticket, url) = &requests[0];
+    assert_eq!(url, &dogear_core::directory::podcast_episodes_url(42));
+    h.state.fetched(*ticket,Fetched::Text(r#"{"results":[{"wrapperType":"podcastEpisode","episodeGuid":"e0","episodeUrl":"https://example.org/audio","trackName":"Tides","description":"Notes from the publisher"}]}"#.into()));
+    h.check("old-podcast-details");
+    assert!(h.platform.last_track().is_none());
+    let saved = Library::from_json(&h.state.library().to_json()).unwrap();
+    assert_eq!(
+        saved.find(&at).unwrap().1.notes.as_deref(),
+        Some("Notes from the publisher")
+    );
 }

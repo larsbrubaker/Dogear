@@ -479,6 +479,7 @@ fn a_long_queue_is_kept_and_one_too_long_says_so() {
     );
     long.episodes = (0..500)
         .map(|i| Episode {
+            notes: None,
             id: format!("0b1e6c1e-6f0c-4a53-9a0b-{i:012}"),
             ..long.episodes[0].clone()
         })
@@ -576,6 +577,7 @@ fn a_guests_long_podcast_is_cut_in_the_accounts_copy_too() {
     let mut long = show("long", Kind::Podcast);
     long.episodes = (0..3000)
         .map(|i| Episode {
+            notes: None,
             id: format!("e{i}"),
             ..long.episodes[0].clone()
         })

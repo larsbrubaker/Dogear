@@ -13,6 +13,7 @@ pub enum Screen {
     Add,
     /// One show's episodes, by show id.
     Show(String),
+    Details(EpisodeRef),
     /// One playlist, by its id.
     Playlist(String),
     /// Picking songs for a playlist.
@@ -30,7 +31,7 @@ impl Screen {
             Self::Home | Self::Library | Self::Add => true,
             Self::Show(id) => library.show(id).is_some(),
             Self::Playlist(id) | Self::Songs(id) => library.playlist(id).is_some(),
-            Self::AddTo(at) => library.find(at).is_some(),
+            Self::Details(at) | Self::AddTo(at) => library.find(at).is_some(),
             Self::Playing | Self::Cover => library.current.is_some(),
         }
     }
@@ -98,6 +99,15 @@ impl AppState {
 
     fn arrived(&self) {
         self.stop_sample();
+        if let Screen::Details(at) = self.screen() {
+            if self
+                .library()
+                .find(&at)
+                .is_some_and(|(_, e)| e.notes.is_none())
+            {
+                self.refresh(&at.show);
+            }
+        }
         let mut way = self.0.behind.borrow().clone();
         way.push(self.screen());
         if let Ok(way) = serde_json::to_string(&way) {

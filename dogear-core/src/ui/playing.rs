@@ -328,26 +328,35 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             fonts.clone(),
             state.clone(),
         );
-        column = column.add(Box::new(
-            Painted::new(76.0, move |ctx, size| {
-                let style = Style::new(&f.bold, 20.0, theme::text());
-                let lines = wrap(ctx, style, &title, size.width, 2);
-                let mut y = 62.0;
-                for line in &lines {
-                    draw_text(ctx, style, line, size.width / 2.0, y, Align::Center);
-                    y -= 25.0;
-                }
-                let style = Style::new(&f.ui, 14.0, theme::text_dim());
-                let room = size.width.min(340.);
-                if draw_voice_download(ctx, &now, style, (size.width - room) / 2., y, room) {
-                    return;
-                }
-                let name = now.readying().unwrap_or_else(|| name.clone());
-                let name = cut(ctx, style, &name, size.width);
-                draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);
-            })
-            .with_margin(margin(0.0, 10.0)),
-        ));
+        let title = Painted::new(76.0, move |ctx, size| {
+            let style = Style::new(&f.bold, 20.0, theme::text());
+            let lines = wrap(ctx, style, &title, size.width, 2);
+            let mut y = 62.0;
+            for line in &lines {
+                draw_text(ctx, style, line, size.width / 2.0, y, Align::Center);
+                y -= 25.0;
+            }
+            let style = Style::new(&f.ui, 14.0, theme::text_dim());
+            let room = size.width.min(340.);
+            if draw_voice_download(ctx, &now, style, (size.width - room) / 2., y, room) {
+                return;
+            }
+            let name = now.readying().unwrap_or_else(|| name.clone());
+            let name = cut(ctx, style, &name, size.width);
+            draw_text(ctx, style, &name, size.width / 2.0, y, Align::Center);
+        })
+        .with_margin(margin(0.0, 10.0));
+        if show.kind == Kind::Podcast {
+            let (s, target) = (state.clone(), at.clone());
+            column = column.add(Box::new(tappable(
+                title,
+                0.,
+                "Episode details",
+                move || s.open(Screen::Details(target.clone())),
+            )));
+        } else {
+            column = column.add(Box::new(title));
+        }
     }
     if let Some(words) = state.notice() {
         column = column.add(note(fonts, &words));
@@ -385,6 +394,13 @@ pub fn build(ui: &Ui, size: Size) -> Box<dyn Widget> {
             tap.next_sleep()
         }));
     column = column.add(Box::new(extras));
+    if show.kind == Kind::Podcast {
+        let (s, target) = (state.clone(), at.clone());
+        let details = text_button(fonts, "Episode details", false, move || {
+            s.open(Screen::Details(target.clone()))
+        });
+        column = column.add(Box::new(details.with_margin(margin(14., 0.))));
+    }
     let words = match show.kind {
         Kind::Book if show.read_aloud().is_some() => "Chapters and voice",
         Kind::Book => "All chapters",
